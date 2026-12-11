@@ -1,5 +1,5 @@
-import { supabase } from "@/lib/supabase";
-import { normalizarTelefono } from "@/lib/utils/telefono";
+import { supabase } from "../supabase";
+import { normalizarTelefono } from "../utils/telefono";
 import { getOrCreateContactoPropio } from "./contactos";
 import { crearNotificacionEvento } from "./notificaciones";
 
@@ -53,7 +53,7 @@ const obtenerParticipantesConContacto = async (eventoId: string) => {
   return data ?? [];
 };
 
-const asegurarEventoAbierto = async (eventoId: string) => {
+export const asegurarEventoAbierto = async (eventoId: string) => {
   const { data, error } = await supabase
     .from("eventos")
     .select("estado")
@@ -123,39 +123,45 @@ export const createEventoConParticipantes = async (
   if (errorEvento) throw errorEvento;
 
   // Obtener o crear el auto-contacto del creador
-  const contactoPropio = await getOrCreateContactoPropio();
+  let idsUnicos: string[] = [];
+  let contactoPropioId: string;
+  try {
+    const contactoPropio = await getOrCreateContactoPropio();
+    contactoPropioId = contactoPropio.id;
 
-  // Armar lista de participantes evitando duplicados por persona.
-  const contactosInvitados = await obtenerContactosPorIds(contactosIds);
-  const contactosPorId = new Map(
-    [contactoPropio, ...contactosInvitados].map((contacto) => [
-      contacto.id,
-      contacto,
-    ]),
-  );
-  const clavesAgregadas = new Set<string>();
-  const idsUnicos = [contactoPropio.id, ...contactosIds].filter(
-    (contactoId) => {
+    // Armar lista de participantes evitando duplicados por persona.
+    const contactosInvitados = await obtenerContactosPorIds(contactosIds);
+    const contactosPorId = new Map(
+      [contactoPropio, ...contactosInvitados].map((contacto) => [
+        contacto.id,
+        contacto,
+      ]),
+    );
+    const clavesAgregadas = new Set<string>();
+    idsUnicos = [contactoPropio.id, ...contactosIds].filter((contactoId) => {
       const clave = obtenerClaveContacto(contactosPorId.get(contactoId));
       if (!clave || clavesAgregadas.has(clave)) return false;
       clavesAgregadas.add(clave);
       return true;
-    },
-  );
-  const participantesData = idsUnicos.map((contactoId) => ({
-    evento_id: nuevoEvento.id,
-    contacto_id: contactoId,
-    rol: contactoId === contactoPropio.id ? "creador" : "invitado",
-  }));
+    });
+    const participantesData = idsUnicos.map((contactoId) => ({
+      evento_id: nuevoEvento.id,
+      contacto_id: contactoId,
+      rol: contactoId === contactoPropio.id ? "creador" : "invitado",
+    }));
 
-  const { error: errorParticipantes } = await supabase
-    .from("participantes_evento")
-    .insert(participantesData);
+    const { error: errorParticipantes } = await supabase
+      .from("participantes_evento")
+      .insert(participantesData);
 
-  if (errorParticipantes) throw errorParticipantes;
+    if (errorParticipantes) throw errorParticipantes;
+  } catch (err) {
+    await supabase.from("eventos").delete().eq("id", nuevoEvento.id);
+    throw err;
+  }
 
   const invitadosInsertadosIds = idsUnicos.filter(
-    (contactoId) => contactoId !== contactoPropio.id,
+    (contactoId) => contactoId !== contactoPropioId,
   );
 
   if (invitadosInsertadosIds.length > 0) {
@@ -215,18 +221,16 @@ export const invitarContactoAlEvento = async (
   if (existente) throw new Error("Este contacto ya fue invitado al evento.");
 
   const participantesActuales = await obtenerParticipantesConContacto(eventoId);
-  const participanteDuplicado = participantesActuales.find(
-    (participante: any) => {
-      const contacto = Array.isArray(participante.contactos)
-        ? participante.contactos[0]
-        : participante.contactos;
+  const participanteDuplicado = participantesActuales.find((participante) => {
+    const contacto = Array.isArray(participante.contactos)
+      ? participante.contactos[0]
+      : participante.contactos;
 
-      return (
-        claveContactoNuevo &&
-        obtenerClaveContacto(contacto) === claveContactoNuevo
-      );
-    },
-  );
+    return Boolean(
+      claveContactoNuevo &&
+        obtenerClaveContacto(contacto) === claveContactoNuevo,
+    );
+  });
 
   if (participanteDuplicado) {
     throw new Error("Esta persona ya participa en el evento.");
@@ -240,23 +244,16 @@ export const invitarContactoAlEvento = async (
 
   if (error) throw error;
 
-  // Obtenemos la información del contacto (nombre y ID de usuario)
-  const { data: contacto } = await supabase
-    .from("contactos")
-    .select("nombre, referencia_usuario_id")
-    .eq("id", contactoId)
-    .single();
-
   // Avisa AL GRUPO (Feed del evento)
   await crearNotificacionEvento({
     eventoId,
     tipo: "nuevo_participante",
     titulo: "Nuevo integrante",
-    cuerpo: `${contacto?.nombre || "Un contacto"} ha sido agregado al evento.`,
+    cuerpo: `${contactoNuevo.nombre || "Un contacto"} ha sido agregado al evento.`,
   });
 
   // Avisa AL USUARIO de forma directa a su bandeja
-  if (contacto?.referencia_usuario_id) {
+  if (contactoNuevo.referencia_usuario_id) {
     const { data: eventoInfo } = await supabase
       .from("eventos")
       .select("titulo")
@@ -269,7 +266,7 @@ export const invitarContactoAlEvento = async (
       tipo: "nueva_invitacion",
       titulo: "¡Te han invitado!",
       cuerpo: `Has sido agregado al evento: ${eventoInfo?.titulo || "Nuevo evento"}`,
-      usuarioIds: [contacto.referencia_usuario_id],
+      usuarioIds: [contactoNuevo.referencia_usuario_id],
     });
   }
 };
@@ -323,7 +320,7 @@ export const actualizarEstadoEvento = async (
   if (error) throw error;
 };
 
-// ACTUALIZAR DATOS DE UN EVENTO (versión básica, sin sync a Calendar)
+// ACTUALIZAR DATOS DE UN EVENTO
 export const updateEventoBasico = async (
   eventoId: string,
   datos: {
@@ -333,6 +330,8 @@ export const updateEventoBasico = async (
     fechaEvento: string;
   },
 ) => {
+  await asegurarEventoAbierto(eventoId);
+
   const { error } = await supabase
     .from("eventos")
     .update({
@@ -365,44 +364,30 @@ export const getEvento = async (eventoId: string) => {
   return data;
 };
 
-export const updateEvento = async (
-  eventoId: string,
-  datos: {
-    titulo?: string;
-    descripcion?: string;
-    ubicacion?: string;
-    fecha_evento?: string;
-  },
-) => {
-  const { data, error } = await supabase
-    .from("eventos")
-    .update(datos)
-    .eq("id", eventoId)
-    .select()
-    .single();
-
-  if (error) throw error;
-  return data;
+type ParticipanteParaCalendar = {
+  contactos?: {
+    nombre?: string | null;
+    referencia_usuario_id?: string | null;
+  } | null;
 };
 
 export const obtenerAttendeesParaCalendar = async (
-  participantes: any[],
+  participantes: ParticipanteParaCalendar[],
   excluirUsuarioId?: string | null,
 ): Promise<{ attendees: { email: string }[]; sinEmail: string[] }> => {
   const idsUsuarios = participantes
     .map((p) => p.contactos?.referencia_usuario_id)
-    .filter(Boolean);
+    .filter((id): id is string => Boolean(id));
 
   let emailsPorUsuarioId: Record<string, string> = {};
 
   if (idsUsuarios.length > 0) {
-    const { data, error } = await supabase
-      .from("usuarios")
-      .select("id, email")
-      .in("id", idsUsuarios);
+    const { data, error } = await supabase.rpc("obtener_perfiles_publicos", {
+      p_usuario_ids: idsUsuarios,
+    });
     if (error) throw error;
     emailsPorUsuarioId = Object.fromEntries(
-      (data ?? []).map((u: any) => [u.id, u.email]),
+      (data ?? []).map((u) => [u.id, u.email]),
     );
   }
 
@@ -427,34 +412,12 @@ export const obtenerAttendeesParaCalendar = async (
 };
 
 export const salirDeEvento = async (eventoId: string, contactoId: string) => {
-  await asegurarEventoAbierto(eventoId);
-
-  const { data: contacto } = await supabase
-    .from("contactos")
-    .select("nombre")
-    .eq("id", contactoId)
-    .maybeSingle();
-
-  await crearNotificacionEvento({
-    eventoId,
-    tipo: "participante_salio",
-    titulo: "Participante salió del evento",
-    cuerpo: `${contacto?.nombre || "Un participante"} salió del evento.`,
+  const { error } = await supabase.rpc("salir_de_evento", {
+    p_evento_id: eventoId,
+    p_contacto_id: contactoId,
   });
 
-  const { data, error } = await supabase
-    .from("participantes_evento")
-    .delete()
-    .eq("evento_id", eventoId)
-    .eq("contacto_id", contactoId)
-    .select();
-
   if (error) throw error;
-  if (!data || data.length === 0) {
-    throw new Error(
-      "No se pudo salir del evento. Puede faltar un permiso (RLS) para esta acción.",
-    );
-  }
 };
 
 // CAMBIAR ROL DE UN PARTICIPANTE (otorgar o quitar privilegios de administrador)

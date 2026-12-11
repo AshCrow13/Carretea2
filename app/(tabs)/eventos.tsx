@@ -1,13 +1,11 @@
-import { Alert } from "@/components/ui/AppAlert";
 import GlassCard from "@/components/ui/GlassCard";
 import Feather from "@expo/vector-icons/Feather";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   ScrollView,
   StyleSheet,
@@ -15,14 +13,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { getContactosParaInvitar } from "@/lib/api/contactos";
-import {
-  deleteEvento,
-  getEventos,
-  invitarContactoAlEvento,
-} from "@/lib/api/eventos";
+import { getEventos } from "@/lib/api/eventos";
 import { supabase } from "@/lib/supabase";
 
 const formatearFecha = (fechaString: string) => {
@@ -38,12 +30,6 @@ const formatearFecha = (fechaString: string) => {
 
 export default function EventosScreen() {
   "use no memo";
-  const queryClient = useQueryClient();
-  const insets = useSafeAreaInsets();
-
-  const [modalDetalleVisible, setModalDetalleVisible] = useState(false);
-  const [eventoSeleccionado, setEventoSeleccionado] = useState<any>(null);
-  const [modalInvitarVisible, setModalInvitarVisible] = useState(false);
   const [filtroRol, setFiltroRol] = useState(
     "todos" as "todos" | "creados" | "invitado",
   );
@@ -79,55 +65,12 @@ export default function EventosScreen() {
     return true;
   });
 
-  const { data: contactos = [], isLoading: loadingContactos } = useQuery({
-    queryKey: ["contactos-invitar"],
-    queryFn: getContactosParaInvitar,
-  });
-
-  const invitarMutation = useMutation({
-    mutationFn: (contactoId: string) =>
-      invitarContactoAlEvento(eventoSeleccionado.id, contactoId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["eventos"] });
-      setModalInvitarVisible(false);
-      Alert.alert("¡Invitado!", "Contacto agregado al evento.");
-    },
-    onError: (error: any) =>
-      Alert.alert("Error", error.message || "No se pudo invitar al contacto."),
-  });
-
-  const eliminarEventoMutation = useMutation({
-    mutationFn: (eventoId: string) => deleteEvento(eventoId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["eventos"] });
-      setModalDetalleVisible(false);
-      Alert.alert("Eliminado", "El evento fue borrado.");
-    },
-    onError: () => Alert.alert("Error", "No se pudo eliminar el evento."),
-  });
-
   const abrirDetalle = (evento: any) => {
     router.push({
       pathname: "/(tabs)/eventoDetalle" as any,
       params: { eventoId: evento.id },
     });
   };
-
-  const confirmarEliminar = () => {
-    Alert.alert("¿Eliminar evento?", "Esta acción no se puede deshacer.", [
-      { text: "Cancelar", style: "cancel" },
-      {
-        text: "Eliminar",
-        style: "destructive",
-        onPress: () => eliminarEventoMutation.mutate(eventoSeleccionado.id),
-      },
-    ]);
-  };
-
-  const yaEstaInvitado = (contactoId: string) =>
-    eventoSeleccionado?.participantes_evento?.some(
-      (p: any) => p.contacto_id === contactoId,
-    );
 
   return (
     <View style={styles.root}>
@@ -288,172 +231,6 @@ export default function EventosScreen() {
           </GlassCard>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      {/* MODAL DETALLE EVENTO */}
-      <Modal visible={modalDetalleVisible} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          <View
-            style={[styles.modalCard, { paddingBottom: 24 + insets.bottom }]}
-          >
-            {eventoSeleccionado && (
-              <ScrollView showsVerticalScrollIndicator={false}>
-                <Text style={styles.modalTitle}>
-                  {eventoSeleccionado.titulo}
-                </Text>
-
-                <View style={styles.detalleRow}>
-                  <Feather name="calendar" size={14} color="#AAAAAA" />
-                  <Text style={styles.detalleText}>
-                    {formatearFecha(eventoSeleccionado.fecha_evento)}
-                  </Text>
-                </View>
-
-                {eventoSeleccionado.ubicacion ? (
-                  <View style={styles.detalleRow}>
-                    <Feather name="map-pin" size={14} color="#AAAAAA" />
-                    <Text style={styles.detalleText}>
-                      {eventoSeleccionado.ubicacion}
-                    </Text>
-                  </View>
-                ) : null}
-
-                {eventoSeleccionado.descripcion ? (
-                  <View style={styles.detalleRow}>
-                    <Feather name="file-text" size={14} color="#AAAAAA" />
-                    <Text style={styles.detalleText}>
-                      {eventoSeleccionado.descripcion}
-                    </Text>
-                  </View>
-                ) : null}
-
-                <Text style={styles.sectionLabel}>
-                  Participantes (
-                  {eventoSeleccionado.participantes_evento?.length ?? 0})
-                </Text>
-                <View style={styles.chipsContainer}>
-                  {(eventoSeleccionado.participantes_evento ?? []).map(
-                    (p: any) => (
-                      <View key={p.contacto_id} style={styles.chip}>
-                        <Text style={styles.chipText}>
-                          {p.contactos?.nombre ?? "Participante"}
-                        </Text>
-                      </View>
-                    ),
-                  )}
-                </View>
-
-                <TouchableOpacity
-                  style={styles.actionBtn}
-                  onPress={() => setModalInvitarVisible(true)}
-                >
-                  <Feather name="user-plus" size={16} color="#FFFFFF" />
-                  <Text style={styles.actionBtnText}>Invitar contacto</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.actionBtn,
-                    { backgroundColor: "rgba(124, 58, 237, 0.3)" },
-                  ]}
-                  onPress={() => {
-                    setModalDetalleVisible(false);
-                    router.push(
-                      `/(tabs)/gastoNuevo?eventoId=${eventoSeleccionado.id}`,
-                    );
-                  }}
-                >
-                  <Feather name="plus-circle" size={16} color="#FFFFFF" />
-                  <Text style={styles.actionBtnText}>Agregar gasto</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={[
-                    styles.actionBtn,
-                    { backgroundColor: "rgba(245, 158, 11, 0.3)" },
-                  ]}
-                  onPress={() => {
-                    setModalDetalleVisible(false);
-                    router.push(
-                      `/(tabs)/saldos?eventoId=${eventoSeleccionado.id}`,
-                    );
-                  }}
-                >
-                  <Feather name="bar-chart-2" size={16} color="#FFFFFF" />
-                  <Text style={styles.actionBtnText}>Ver saldos</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.deleteBtn}
-                  onPress={confirmarEliminar}
-                >
-                  <Feather name="trash-2" size={16} color="#FF5555" />
-                  <Text style={styles.deleteBtnText}>Eliminar evento</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.cancelBtn}
-                  onPress={() => setModalDetalleVisible(false)}
-                >
-                  <Text style={styles.cancelBtnText}>Cerrar</Text>
-                </TouchableOpacity>
-              </ScrollView>
-            )}
-          </View>
-        </View>
-      </Modal>
-
-      {/* MODAL INVITAR CONTACTO */}
-      <Modal visible={modalInvitarVisible} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View
-            style={[styles.modalCard, { paddingBottom: 24 + insets.bottom }]}
-          >
-            <Text style={styles.modalTitle}>Invitar contacto</Text>
-            {loadingContactos ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <ScrollView>
-                {contactos.map((c: any) => {
-                  const invitado = yaEstaInvitado(c.id);
-                  return (
-                    <TouchableOpacity
-                      key={c.id}
-                      style={[
-                        styles.contactRow,
-                        invitado && styles.contactRowDisabled,
-                      ]}
-                      onPress={() => !invitado && invitarMutation.mutate(c.id)}
-                      disabled={invitado || invitarMutation.isPending}
-                    >
-                      <Text
-                        style={[
-                          styles.contactNombre,
-                          invitado && { color: "#555" },
-                        ]}
-                      >
-                        {c.nombre}
-                      </Text>
-                      {invitado ? (
-                        <Text style={styles.yaInvitadoText}>Ya invitado</Text>
-                      ) : invitarMutation.isPending ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <Feather name="plus" size={18} color="#FFFFFF" />
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            )}
-            <TouchableOpacity
-              style={[styles.cancelBtn, { marginTop: 12 }]}
-              onPress={() => setModalInvitarVisible(false)}
-            >
-              <Text style={styles.cancelBtnText}>Cerrar</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }

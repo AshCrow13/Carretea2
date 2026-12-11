@@ -1,14 +1,29 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { AppState } from "react-native";
 import { supabase } from "../supabase";
 
-const INTERVALO_RESPALDO_MS = 8000;
+const DEBOUNCE_REALTIME_MS = 300;
 
 export const useAppRealtime = (usuarioId: string | undefined) => {
   const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!usuarioId) return;
+
+    const timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+    const agendar = (clave: string, fn: () => void) => {
+      const previo = timers.get(clave);
+      if (previo) clearTimeout(previo);
+      timers.set(
+        clave,
+        setTimeout(() => {
+          timers.delete(clave);
+          fn();
+        }, DEBOUNCE_REALTIME_MS),
+      );
+    };
 
     const refrescarEventos = () => {
       queryClient.invalidateQueries({ queryKey: ["eventos"] });
@@ -44,39 +59,23 @@ export const useAppRealtime = (usuarioId: string | undefined) => {
       .channel(`app-realtime-${usuarioId}`)
       .on(
         "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "eventos",
-        },
-        refrescarEventos,
+        { event: "*", schema: "public", table: "eventos" },
+        () => agendar("eventos", refrescarEventos),
       )
       .on(
         "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "participantes_evento",
-        },
-        refrescarEventos,
+        { event: "*", schema: "public", table: "participantes_evento" },
+        () => agendar("eventos", refrescarEventos),
       )
       .on(
         "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "gastos",
-        },
-        refrescarEventos,
+        { event: "*", schema: "public", table: "gastos" },
+        () => agendar("eventos", refrescarEventos),
       )
       .on(
         "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "pagos",
-        },
-        refrescarEventos,
+        { event: "*", schema: "public", table: "pagos" },
+        () => agendar("eventos", refrescarEventos),
       )
       .on(
         "postgres_changes",
@@ -86,10 +85,11 @@ export const useAppRealtime = (usuarioId: string | undefined) => {
           table: "contactos",
           filter: `usuario_id=eq.${usuarioId}`,
         },
-        () => {
-          refrescarAgenda();
-          refrescarEventos();
-        },
+        () =>
+          agendar("contactos", () => {
+            refrescarAgenda();
+            refrescarEventos();
+          }),
       )
       .on(
         "postgres_changes",
@@ -99,16 +99,12 @@ export const useAppRealtime = (usuarioId: string | undefined) => {
           table: "grupos_contacto",
           filter: `usuario_id=eq.${usuarioId}`,
         },
-        refrescarAgenda,
+        () => agendar("agenda", refrescarAgenda),
       )
       .on(
         "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "contactos_grupos",
-        },
-        refrescarAgenda,
+        { event: "*", schema: "public", table: "contactos_grupos" },
+        () => agendar("agenda", refrescarAgenda),
       )
       .on(
         "postgres_changes",
@@ -118,7 +114,7 @@ export const useAppRealtime = (usuarioId: string | undefined) => {
           table: "usuarios",
           filter: `id=eq.${usuarioId}`,
         },
-        refrescarPerfil,
+        () => agendar("perfil", refrescarPerfil),
       )
       .on(
         "postgres_changes",
@@ -128,7 +124,7 @@ export const useAppRealtime = (usuarioId: string | undefined) => {
           table: "datos_bancarios",
           filter: `usuario_id=eq.${usuarioId}`,
         },
-        refrescarPerfil,
+        () => agendar("perfil", refrescarPerfil),
       )
       .on(
         "postgres_changes",
@@ -138,17 +134,25 @@ export const useAppRealtime = (usuarioId: string | undefined) => {
           table: "notificaciones",
           filter: `usuario_id=eq.${usuarioId}`,
         },
-        refrescarNotificaciones,
+        () => agendar("notificaciones", refrescarNotificaciones),
       )
       .subscribe();
 
-    const intervaloRespaldo = window.setInterval(
-      refrescarAppCompleta,
-      INTERVALO_RESPALDO_MS,
+    const appStateSubscription = AppState.addEventListener(
+      "change",
+      (nextState) => {
+        if (nextState === "active") {
+          refrescarAppCompleta();
+        }
+      },
     );
 
     return () => {
-      window.clearInterval(intervaloRespaldo);
+      for (const timer of timers.values()) {
+        clearTimeout(timer);
+      }
+      timers.clear();
+      appStateSubscription.remove();
       supabase.removeChannel(channel);
     };
   }, [queryClient, usuarioId]);

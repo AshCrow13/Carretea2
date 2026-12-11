@@ -16,21 +16,7 @@ import {
     marcarTodasLasNotificacionesLeidas,
     obtenerNotificacionesUsuario,
 } from "@/lib/api/notificaciones";
-
-const formatearTiempoRelativo = (fechaString: string) => {
-  const fecha = new Date(fechaString);
-  const ahora = new Date();
-  const diff = ahora.getTime() - fecha.getTime();
-  const minutos = Math.floor(diff / 60000);
-  const horas = Math.floor(minutos / 60);
-  const dias = Math.floor(horas / 24);
-
-  if (minutos < 1) return "Ahora";
-  if (minutos < 60) return `Hace ${minutos} min`;
-  if (horas < 24) return `Hace ${horas} hora${horas !== 1 ? "s" : ""}`;
-  if (dias === 1) return "Ayer";
-  return `Hace ${dias} días`;
-};
+import { formatearTiempoRelativo } from "@/lib/utils/formato";
 
 export default function NotificacionesScreen() {
   const queryClient = useQueryClient();
@@ -106,6 +92,12 @@ export default function NotificacionesScreen() {
                 if (!notificacion.leida) {
                   marcarUnaLeidaMutation.mutate(notificacion.id);
                 }
+                if (notificacion.evento_id) {
+                  router.push({
+                    pathname: "/(tabs)/eventoDetalle" as any,
+                    params: { eventoId: notificacion.evento_id },
+                  });
+                }
               }}
             >
               <GlassCard
@@ -113,11 +105,7 @@ export default function NotificacionesScreen() {
               >
                 <View style={styles.cardTop}>
                   <View style={styles.iconCircle}>
-                    <Feather
-                      name={notificacion.leida ? "bell" : "bell"}
-                      size={18}
-                      color="#FFFFFF"
-                    />
+                    <Feather name="bell" size={18} color="#FFFFFF" />
                   </View>
                   <View style={styles.cardBody}>
                     <Text style={styles.cardTitle}>{notificacion.titulo}</Text>

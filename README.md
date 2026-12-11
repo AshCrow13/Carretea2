@@ -1,13 +1,12 @@
 # Proyecto GPS — Carretea
 
-Aplicación móvil desarrollada con **Expo + React Native + TypeScript**.
-
-El proyecto base de Expo ya está inicializado. Estos son los pasos para que cualquiera pueda trabajar en él.
+Aplicación móvil desarrollada con **Expo + React Native + TypeScript + Supabase**.
 
 ## Requisitos previos
 
 - [Node.js](https://nodejs.org/) instalado (versión LTS).
-- La app **Expo Go** en el celular Android (Play Store), o un emulador de Android.
+- Un **Development Build** (`expo-dev-client` / `npm run android`) o emulador Android para probar notificaciones push nativas y Google OAuth (en **Expo Go** las notificaciones push remotas no están soportadas desde Expo SDK 53+).
+- Proyecto en [Supabase](https://supabase.com/) configurado con el esquema y las Edge Functions del repositorio.
 
 ## Cómo empezar
 
@@ -21,24 +20,48 @@ El proyecto base de Expo ya está inicializado. Estos son los pasos para que cua
 2. Instalar las dependencias
 
    ```bash
-   npm install
+   npm ci
    ```
 
-3. Iniciar el servidor de desarrollo
+3. Configurar variables de entorno y Firebase
+
+   - Copia `.env.example` a `.env` y completa `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+   - Para Android (notificaciones push vía FCM), coloca el archivo `google-services.json` en la raíz del proyecto (ignorado por Git).
+
+4. Configurar Supabase (Base de datos y Edge Functions)
+
+   - Ejecuta el esquema inicial [supabase/schema.sql](supabase/schema.sql) o aplica las migraciones de `supabase/migrations/` en orden cronológico.
+   - Configura los secretos de servidor para la integración con Google Calendar:
+     ```bash
+     supabase secrets set GOOGLE_CLIENT_ID=tu_client_id GOOGLE_CLIENT_SECRET=tu_client_secret
+     ```
+   - Despliega la Edge Function `google-calendar`:
+     ```bash
+     supabase functions deploy google-calendar
+     ```
+
+5. Iniciar el servidor de desarrollo
 
    ```bash
    npx expo start
    ```
 
-   Escanea el código QR con la app Expo Go, o pulsa `a` para abrirlo en un emulador de Android.
+   Para compilar y abrir un Development Build en Android:
+
+   ```bash
+   npm run android
+   ```
 
 ## Comandos útiles
 
-| Comando           | Para qué sirve                                                 |
-| ----------------- | -------------------------------------------------------------- |
-| `npm install`     | Instala o actualiza las dependencias del proyecto.             |
-| `npx expo start`  | Levanta el servidor de desarrollo.                             |
-| `npm run android` | Abre la app directamente en un emulador o dispositivo Android. |
+| Comando              | Para qué sirve                                                 |
+| -------------------- | -------------------------------------------------------------- |
+| `npm ci`             | Instala exactamente las dependencias declaradas en el lockfile. |
+| `npx expo start`     | Levanta el servidor de desarrollo.                             |
+| `npm run android`    | Compila y abre la app en un emulador o dispositivo Android.    |
+| `npx tsc --noEmit`   | Verifica errores de tipos TypeScript sin emitir archivos.      |
+| `npm run lint`       | Ejecuta ESLint sobre el proyecto.                              |
+| `npm test`           | Ejecuta las pruebas unitarias con Vitest.                      |
 
 ## Flujo de trabajo con Git
 

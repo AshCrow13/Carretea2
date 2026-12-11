@@ -19,42 +19,6 @@ type CrearNotificacionEventoInput = {
   usuarioIds?: string[];
 };
 
-const obtenerUsuariosParticipantesEvento = async (eventoId: string) => {
-  const [
-    { data: evento, error: errorEvento },
-    { data: participantes, error: errorParticipantes },
-  ] = await Promise.all([
-    supabase
-      .from("eventos")
-      .select("creador_id")
-      .eq("id", eventoId)
-      .maybeSingle(),
-    supabase
-      .from("participantes_evento")
-      .select("contactos(referencia_usuario_id)")
-      .eq("evento_id", eventoId),
-  ]);
-
-  if (errorEvento) throw errorEvento;
-  if (errorParticipantes) throw errorParticipantes;
-
-  const usuarioIds = new Set<string>();
-
-  if (evento?.creador_id) {
-    usuarioIds.add(evento.creador_id);
-  }
-
-  for (const participante of participantes ?? []) {
-    const referenciaUsuarioId = (participante as any).contactos
-      ?.referencia_usuario_id;
-    if (referenciaUsuarioId) {
-      usuarioIds.add(referenciaUsuarioId);
-    }
-  }
-
-  return Array.from(usuarioIds);
-};
-
 export const crearNotificacionEvento = async ({
   eventoId,
   tipo,
@@ -62,30 +26,31 @@ export const crearNotificacionEvento = async ({
   cuerpo = null,
   usuarioIds,
 }: CrearNotificacionEventoInput) => {
-  const destinatarios =
-    usuarioIds ?? (await obtenerUsuariosParticipantesEvento(eventoId));
-
-  if (destinatarios.length === 0) {
+  if (usuarioIds && usuarioIds.length === 0) {
     return;
   }
 
-  const { error } = await supabase.from("notificaciones").insert(
-    destinatarios.map((usuarioId) => ({
-      usuario_id: usuarioId,
-      evento_id: eventoId,
-      tipo,
-      titulo,
-      cuerpo,
-    })),
-  );
+  const { error } = await supabase.rpc("crear_notificacion_evento", {
+    p_evento_id: eventoId,
+    p_tipo: tipo,
+    p_titulo: titulo,
+    p_cuerpo: cuerpo,
+    p_usuario_ids: usuarioIds ?? null,
+  });
 
   if (error) throw error;
 };
 
 export const obtenerNotificacionesUsuario = async (limit = 30) => {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return [] as Notificacion[];
+
   const { data, error } = await supabase
     .from("notificaciones")
     .select("*")
+    .eq("usuario_id", user.id)
     .order("creado_en", { ascending: false })
     .limit(limit);
 
@@ -109,9 +74,15 @@ export const obtenerNotificacionesEvento = async (
 };
 
 export const contarNotificacionesNoLeidas = async () => {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return 0;
+
   const { count, error } = await supabase
     .from("notificaciones")
     .select("id", { count: "exact", head: true })
+    .eq("usuario_id", user.id)
     .eq("leida", false);
 
   if (error) throw error;
@@ -119,10 +90,16 @@ export const contarNotificacionesNoLeidas = async () => {
 };
 
 export const marcarNotificacionLeida = async (notificacionId: string) => {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Usuario no autenticado");
+
   const { data, error } = await supabase
     .from("notificaciones")
     .update({ leida: true })
     .eq("id", notificacionId)
+    .eq("usuario_id", user.id)
     .select("*")
     .single();
 
@@ -131,9 +108,15 @@ export const marcarNotificacionLeida = async (notificacionId: string) => {
 };
 
 export const marcarTodasLasNotificacionesLeidas = async () => {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Usuario no autenticado");
+
   const { error } = await supabase
     .from("notificaciones")
     .update({ leida: true })
+    .eq("usuario_id", user.id)
     .eq("leida", false);
 
   if (error) throw error;

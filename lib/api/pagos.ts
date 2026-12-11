@@ -1,4 +1,6 @@
 import { supabase } from "../supabase";
+import type { PagoReportadoConComprobante } from "../types";
+import { obtenerExtensionArchivo } from "../utils/formato";
 import { crearNotificacionEvento } from "./notificaciones";
 
 const COMPROBANTES_BUCKET = "comprobantes";
@@ -20,7 +22,9 @@ export const obtenerPagosEvento = async (eventoId: string) => {
   return data;
 };
 
-export const obtenerPagosReportadosEvento = async (eventoId: string) => {
+export const obtenerPagosReportadosEvento = async (
+  eventoId: string,
+): Promise<PagoReportadoConComprobante[]> => {
   const { data, error } = await supabase
     .from("pagos")
     .select("*, comprobantes(*)")
@@ -31,7 +35,7 @@ export const obtenerPagosReportadosEvento = async (eventoId: string) => {
   if (error) throw error;
 
   return Promise.all(
-    (data ?? []).map(async (pago: any) => {
+    (data ?? []).map(async (pago) => {
       const comprobante = pago.comprobantes?.[0] ?? null;
 
       if (!comprobante?.storage_path) {
@@ -52,31 +56,12 @@ export const obtenerPagosReportadosEvento = async (eventoId: string) => {
   );
 };
 
-const obtenerExtension = (comprobante: ComprobantePago) => {
-  const nombre = comprobante.fileName ?? comprobante.uri;
-  const extension = nombre.split(".").pop()?.split("?")[0]?.toLowerCase();
-
-  if (extension && extension.length <= 5) {
-    return extension;
-  }
-
-  if (comprobante.mimeType?.includes("png")) {
-    return "png";
-  }
-
-  if (comprobante.mimeType?.includes("webp")) {
-    return "webp";
-  }
-
-  return "jpg";
-};
-
 const subirComprobantePago = async (
   eventoId: string,
   deudorId: string,
   comprobante: ComprobantePago,
 ) => {
-  const extension = obtenerExtension(comprobante);
+  const extension = obtenerExtensionArchivo(comprobante);
   const storagePath = `pagos/${eventoId}/${deudorId}/${Date.now()}.${extension}`;
   const archivo = await fetch(comprobante.uri);
   const arrayBuffer = await archivo.arrayBuffer();
@@ -103,6 +88,10 @@ export const reportarPago = async (
   monto: number,
   comprobante: ComprobantePago,
 ) => {
+  if (!Number.isFinite(monto) || monto <= 0) {
+    throw new Error("El monto del pago debe ser mayor a cero.");
+  }
+
   const archivo = await subirComprobantePago(eventoId, deudorId, comprobante);
 
   const { data, error } = await supabase
@@ -118,7 +107,12 @@ export const reportarPago = async (
     ])
     .select()
     .single();
-  if (error) throw error;
+  if (error) {
+    await supabase.storage
+      .from(COMPROBANTES_BUCKET)
+      .remove([archivo.storagePath]);
+    throw error;
+  }
 
   const { error: comprobanteError } = await supabase
     .from("comprobantes")
@@ -129,43 +123,75 @@ export const reportarPago = async (
         mime_type: archivo.mimeType,
       },
     ]);
-  if (comprobanteError) throw comprobanteError;
+  if (comprobanteError) {
+    await supabase.storage
+      .from(COMPROBANTES_BUCKET)
+      .remove([archivo.storagePath]);
+    throw comprobanteError;
+  }
 
-  //Enviar Notificación al Acreedor
-  const { data: evento } = await supabase
-    .from("eventos")
-    .select("titulo")
-    .eq("id", eventoId)
-    .single();
-  const { data: deudor } = await supabase
-    .from("contactos")
-    .select("nombre")
-    .eq("id", deudorId)
-    .single();
-  const { data: acreedor } = await supabase
-    .from("contactos")
-    .select("referencia_usuario_id")
-    .eq("id", acreedorId)
-    .single();
+  const [
+    { data: evento },
+    { data: deudor },
+    { data: acreedor },
+    { data: participantes },
+  ] = await Promise.all([
+    supabase.from("eventos").select("titulo, creador_id").eq("id", eventoId).single(),
+    supabase.from("contactos").select("nombre").eq("id", deudorId).single(),
+    supabase
+      .from("contactos")
+      .select("referencia_usuario_id")
+      .eq("id", acreedorId)
+      .single(),
+    supabase
+      .from("participantes_evento")
+      .select("contactos(referencia_usuario_id)")
+      .eq("evento_id", eventoId),
+  ]);
 
-  if (acreedor?.referencia_usuario_id) {
-    await supabase.from("notificaciones").insert([
-      {
-        usuario_id: acreedor.referencia_usuario_id,
-        evento_id: eventoId,
+  const acreedorUsuarioId = acreedor?.referencia_usuario_id ?? null;
+
+  if (acreedorUsuarioId) {
+    try {
+      await crearNotificacionEvento({
+        eventoId,
         tipo: "pago_reportado",
         titulo: "¡Tienes un pago por confirmar!",
         cuerpo: `${deudor?.nombre || "Alguien"} ha reportado un pago de $${monto} en el evento "${evento?.titulo || ""}".`,
-      },
-    ]);
+        usuarioIds: [acreedorUsuarioId],
+      });
+    } catch {
+      // No bloquear el reporte si falla la notificación
+    }
   }
 
-  await crearNotificacionEvento({
-    eventoId,
-    tipo: "feed_evento",
-    titulo: "Pago reportado",
-    cuerpo: `${deudor?.nombre || "Un participante"} reportó un pago de $${monto} en ${evento?.titulo || "el evento"}.`,
-  });
+  const otrosUsuarios = Array.from(
+    new Set(
+      [
+        evento?.creador_id,
+        ...(participantes ?? []).map((p) => {
+          const contacto = Array.isArray(p.contactos)
+            ? p.contactos[0]
+            : p.contactos;
+          return contacto?.referencia_usuario_id;
+        }),
+      ].filter((id): id is string => Boolean(id) && id !== acreedorUsuarioId),
+    ),
+  );
+
+  if (otrosUsuarios.length > 0) {
+    try {
+      await crearNotificacionEvento({
+        eventoId,
+        tipo: "feed_evento",
+        titulo: "Pago reportado",
+        cuerpo: `${deudor?.nombre || "Un participante"} reportó un pago de $${monto} en ${evento?.titulo || "el evento"}.`,
+        usuarioIds: otrosUsuarios,
+      });
+    } catch {
+      // No bloquear el reporte si falla la notificación
+    }
+  }
 
   return data;
 };
@@ -186,43 +212,39 @@ export const actualizarEstadoPago = async (
 
   if (error) throw error;
 
-  const { data: pagoBase, error: errorPagoBase } = await supabase
-    .from("pagos")
-    .select("evento_id, monto, acreedor_id, deudor_id")
-    .eq("id", pagoId)
-    .single();
-
-  if (errorPagoBase) throw errorPagoBase;
-
   const [{ data: evento }, { data: deudor }, { data: acreedor }] =
     await Promise.all([
       supabase
         .from("eventos")
         .select("titulo")
-        .eq("id", pagoBase.evento_id)
+        .eq("id", data.evento_id)
         .single(),
       supabase
         .from("contactos")
         .select("nombre")
-        .eq("id", pagoBase.deudor_id)
+        .eq("id", data.deudor_id)
         .single(),
       supabase
         .from("contactos")
         .select("nombre")
-        .eq("id", pagoBase.acreedor_id)
+        .eq("id", data.acreedor_id)
         .single(),
     ]);
 
-  await crearNotificacionEvento({
-    eventoId: pagoBase.evento_id,
-    tipo: estado === "saldado" ? "pago_confirmado" : "pago_devuelto",
-    titulo:
-      estado === "saldado" ? "Pago confirmado" : "Pago devuelto a pendiente",
-    cuerpo:
-      estado === "saldado"
-        ? `${deudor?.nombre || "Un participante"} confirmó un pago de $${pagoBase.monto} a ${acreedor?.nombre || "otro participante"} en ${evento?.titulo || "el evento"}.`
-        : `${deudor?.nombre || "Un participante"} volvió a dejar pendiente un pago de $${pagoBase.monto} en ${evento?.titulo || "el evento"}.`,
-  });
+  try {
+    await crearNotificacionEvento({
+      eventoId: data.evento_id,
+      tipo: estado === "saldado" ? "pago_confirmado" : "pago_devuelto",
+      titulo:
+        estado === "saldado" ? "Pago confirmado" : "Pago devuelto a pendiente",
+      cuerpo:
+        estado === "saldado"
+          ? `${acreedor?.nombre || "El acreedor"} confirmó un pago de $${data.monto} de ${deudor?.nombre || "un participante"} en ${evento?.titulo || "el evento"}.`
+          : `${acreedor?.nombre || "El acreedor"} volvió a dejar pendiente un pago de $${data.monto} de ${deudor?.nombre || "un participante"} en ${evento?.titulo || "el evento"}.`,
+    });
+  } catch {
+    // No bloquear confirmación si falla la notificación
+  }
 
   return data;
 };

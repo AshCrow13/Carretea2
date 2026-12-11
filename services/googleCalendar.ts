@@ -1,98 +1,100 @@
-interface Evento {
+import { supabase } from "@/lib/supabase";
+
+export interface EventoCalendar {
   titulo: string;
   fechaInicio: string;
-  fechaFin: string;
+  fechaFin?: string;
   descripcion?: string;
   attendees?: { email: string }[];
 }
 
-export const crearEventoCalendar = async (
-  accessToken: string,
-  evento: Evento,
-): Promise<any> => {
-  const response = await fetch(
-    "https://www.googleapis.com/calendar/v3/calendars/primary/events?sendUpdates=all",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        summary: evento.titulo,
-        description: evento.descripcion,
-        start: { dateTime: evento.fechaInicio },
-        end: { dateTime: evento.fechaFin },
-        attendees: evento.attendees ?? [],
-      }),
-    },
-  );
+const calcularFechaFin = (fechaInicio: string, fechaFin?: string): string => {
+  const inicioMs = new Date(fechaInicio).getTime();
+  const finMs = fechaFin ? new Date(fechaFin).getTime() : NaN;
+  if (!Number.isFinite(inicioMs)) {
+    return fechaFin ?? fechaInicio;
+  }
+  if (!Number.isFinite(finMs) || finMs <= inicioMs) {
+    return new Date(inicioMs + 2 * 60 * 60 * 1000).toISOString();
+  }
+  return new Date(finMs).toISOString();
+};
 
-  const data = await response.json();
-  console.log("Respuesta Calendar API:", data);
-  return data; // retorna el objeto con el id del evento
+export const crearEventoCalendar = async (
+  eventoId: string,
+  evento: EventoCalendar,
+): Promise<{ id: string }> => {
+  const { data, error } = await supabase.functions.invoke("google-calendar", {
+    body: {
+      action: "create_event",
+      eventoId,
+      titulo: evento.titulo,
+      descripcion: evento.descripcion ?? "",
+      fechaInicio: evento.fechaInicio,
+      fechaFin: calcularFechaFin(evento.fechaInicio, evento.fechaFin),
+      attendees: evento.attendees ?? [],
+    },
+  });
+
+  if (error) {
+    throw new Error(error.message ?? "No se pudo crear el evento en Calendar.");
+  }
+  if (!data?.id) {
+    throw new Error(
+      data?.error ?? "No se recibió identificador de Google Calendar.",
+    );
+  }
+  return { id: data.id };
 };
 
 export const eliminarEventoCalendar = async (
-  accessToken: string,
+  eventoId: string,
   googleEventId: string,
 ): Promise<void> => {
-  const response = await fetch(
-    `https://www.googleapis.com/calendar/v3/calendars/primary/events/${googleEventId}?sendUpdates=all`,
-    {
-      method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
+  const { data, error } = await supabase.functions.invoke("google-calendar", {
+    body: {
+      action: "delete_event",
+      eventoId,
+      googleEventId,
     },
-  );
+  });
 
-  // Google responde 204 (sin body) cuando el DELETE es exitoso.
-  // Si el evento ya no existe, responde 410 (Gone), que también podemos tratar como "ya está borrado".
-  if (!response.ok && response.status !== 410) {
-    let errorBody: any = null;
-    try {
-      errorBody = await response.json();
-    } catch {
-      // algunas respuestas de error no traen body parseable
-    }
-    console.log(
-      "Error al eliminar evento en Calendar:",
-      response.status,
-      errorBody,
-    );
+  if (error) {
     throw new Error(
-      errorBody?.error?.message ??
-        `No se pudo eliminar el evento de Calendar (status ${response.status})`,
+      error.message ?? "No se pudo eliminar el evento de Calendar.",
     );
+  }
+  if (data?.error) {
+    throw new Error(data.error);
   }
 };
 
 export const actualizarEventoCalendar = async (
-  accessToken: string,
+  eventoId: string,
   googleEventId: string,
-  evento: Evento,
+  evento: EventoCalendar,
   sendUpdates: "all" | "none" = "all",
-): Promise<any> => {
-  const response = await fetch(
-    `https://www.googleapis.com/calendar/v3/calendars/primary/events/${googleEventId}?sendUpdates=${sendUpdates}`,
-    {
-      method: "PATCH",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        summary: evento.titulo,
-        description: evento.descripcion,
-        start: { dateTime: evento.fechaInicio },
-        end: { dateTime: evento.fechaFin },
-        attendees: evento.attendees ?? [],
-      }),
+): Promise<void> => {
+  const { data, error } = await supabase.functions.invoke("google-calendar", {
+    body: {
+      action: "update_event",
+      eventoId,
+      googleEventId,
+      titulo: evento.titulo,
+      descripcion: evento.descripcion ?? "",
+      fechaInicio: evento.fechaInicio,
+      fechaFin: calcularFechaFin(evento.fechaInicio, evento.fechaFin),
+      attendees: evento.attendees ?? [],
+      sendUpdates,
     },
-  );
+  });
 
-  const data = await response.json();
-  console.log("Evento actualizado en Calendar:", data);
-  return data;
+  if (error) {
+    throw new Error(
+      error.message ?? "No se pudo actualizar el evento en Calendar.",
+    );
+  }
+  if (data?.error) {
+    throw new Error(data.error);
+  }
 };

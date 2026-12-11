@@ -46,7 +46,7 @@ export default function RegisterScreen() {
       duration: 280,
       useNativeDriver: true,
     }).start();
-  }, [paso, width]);
+  }, [paso, width, translateX]);
 
   useEffect(() => {
     return () => setRegistroEnProceso(false);
@@ -196,13 +196,22 @@ export default function RegisterScreen() {
       {
         text: "OK",
         onPress: async () => {
-          const { data: { user } } = await supabase.auth.getUser();
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
           if (user) {
-            await supabase
-              .from('usuarios')
+            const { error } = await supabase
+              .from("usuarios")
               .update({ telefono: telefono })
-              .eq('id', user.id);
+              .eq("id", user.id);
+            if (error) {
+              Alert.alert(
+                "Error",
+                "Tu cuenta se verificó, pero no pudimos guardar tu teléfono en el perfil.",
+              );
+            }
           }
+          useSignupStore.getState().reset();
           Alert.alert(
             "Verifica tu email",
             "Puedes confirmar tu email más tarde desde Configuración.",

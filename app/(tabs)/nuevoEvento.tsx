@@ -25,22 +25,9 @@ import {
   obtenerAttendeesParaCalendar,
 } from "@/lib/api/eventos";
 import { getGrupos } from "@/lib/api/grupos";
-import { obtenerGoogleToken } from "@/lib/api/usuarios";
-import { supabase } from "@/lib/supabase";
+import { obtenerEstadoGoogleCalendar } from "@/lib/api/usuarios";
+import { formatearTelefonoVisual } from "@/lib/utils/telefono";
 import { crearEventoCalendar } from "@/services/googleCalendar";
-
-const formatearTelefono = (text: string) => {
-  let cleaned = text.replace(/[^\d+]/g, "");
-  if (cleaned === "" || cleaned === "+") return cleaned;
-  let digits = cleaned.replace(/^\+?56/, "").replace(/\D/g, "");
-  if (cleaned.length <= 3 && !cleaned.includes("56") && cleaned.startsWith("+"))
-    return cleaned;
-  let result = "+56";
-  if (digits.length > 0) result += " " + digits.substring(0, 1);
-  if (digits.length > 1) result += " " + digits.substring(1, 5);
-  if (digits.length > 5) result += " " + digits.substring(5, 9);
-  return result;
-};
 
 export default function NuevoEventoScreen() {
   const router = useRouter();
@@ -106,8 +93,8 @@ export default function NuevoEventoScreen() {
     onSuccess: async (nuevoEvento: any) => {
       if (agregarAlCalendar) {
         try {
-          const accessToken = await obtenerGoogleToken();
-          if (accessToken) {
+          const conectado = await obtenerEstadoGoogleCalendar();
+          if (conectado) {
             const participantesParaAttendees = participantesSeleccionados.map(
               (p: any) => ({
                 contactos: {
@@ -120,27 +107,12 @@ export default function NuevoEventoScreen() {
               participantesParaAttendees,
             );
 
-            const resultado = await crearEventoCalendar(accessToken, {
+            await crearEventoCalendar(nuevoEvento.id, {
               titulo: nombre.trim(),
               descripcion: descripcion.trim(),
               fechaInicio: fecha.toISOString(),
-              fechaFin: fecha.toISOString(),
               attendees,
             });
-            if (resultado?.id) {
-              const { error } = await supabase
-                .from("eventos")
-                .update({ google_event_id: resultado.id })
-                .eq("id", nuevoEvento?.id);
-
-              if (error) {
-                console.log("Error al guardar google_event_id:", error);
-                Alert.alert(
-                  "Aviso",
-                  "El evento se creó y se agregó a Google Calendar, pero no quedó vinculado correctamente. Puedes intentar sincronizarlo de nuevo desde el detalle del evento.",
-                );
-              }
-            }
             if (sinEmail.length > 0) {
               Alert.alert(
                 "Agregado con aviso",
@@ -674,7 +646,7 @@ export default function NuevoEventoScreen() {
                 style={styles.editInput}
                 value={nuevoPartNumero}
                 onChangeText={(text) =>
-                  setNuevoPartNumero(formatearTelefono(text))
+                  setNuevoPartNumero(formatearTelefonoVisual(text))
                 }
                 placeholder="Número (opcional)"
                 placeholderTextColor="#666666"

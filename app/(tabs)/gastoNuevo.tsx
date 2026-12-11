@@ -3,7 +3,7 @@ import Feather from "@expo/vector-icons/Feather";
 import { zodResolver } from "@hookform/resolvers/zod";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import {
   ActivityIndicator,
@@ -30,6 +30,7 @@ import {
   obtenerParticipantesEvento,
 } from "@/lib/api/gastos";
 import { CalculoDivision, TipoDivision } from "@/lib/api/gastos_logic";
+import { supabase } from "@/lib/supabase";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 const formatearMontoResumen = (valor: number) =>
@@ -53,9 +54,23 @@ export default function GastoNuevoScreen() {
   const [montosExactos, setMontosExactos] = useState<Record<string, number>>(
     {},
   );
+  const [montosExactosTexto, setMontosExactosTexto] = useState<
+    Record<string, string>
+  >({});
   const [mostrarFecha, setMostrarFecha] = useState(false);
   const [fechaSeleccionada, setFechaSeleccionada] = useState(new Date());
   const [guardando, setGuardando] = useState(false);
+  const eventoAnteriorRef = useRef<string>("");
+
+  const { data: usuarioActualId } = useQuery({
+    queryKey: ["usuario-actual-id"],
+    queryFn: async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      return user?.id ?? null;
+    },
+  });
 
   const { data: evento, isLoading: loadingEvento } = useQuery({
     queryKey: ["evento", eventoIdString],
@@ -68,10 +83,21 @@ export default function GastoNuevoScreen() {
     queryFn: () => obtenerParticipantesEvento(eventoIdString),
     enabled: Boolean(eventoIdString),
     select: (data) =>
-      data.map((item: any) => ({
-        contacto_id: item.contacto_id,
-        nombre: item.contactos?.nombre ?? "Sin nombre",
-      })),
+      data.map((item: any) => {
+        const contacto = Array.isArray(item.contactos)
+          ? item.contactos[0]
+          : item.contactos;
+        const esYo =
+          Boolean(usuarioActualId) &&
+          contacto?.referencia_usuario_id === usuarioActualId;
+
+        return {
+          contacto_id: item.contacto_id,
+          nombre: esYo
+            ? "Tú"
+            : (item.usuario_nombre_real ?? contacto?.nombre ?? "Sin nombre"),
+        };
+      }),
   });
 
   const {
@@ -238,6 +264,7 @@ export default function GastoNuevoScreen() {
       const saldo = aporte - consumo;
 
       return {
+        contacto_id: p.contacto_id,
         aporte,
         consumo,
         nombre: p.nombre,
@@ -267,9 +294,18 @@ export default function GastoNuevoScreen() {
     setMontosPagadores({});
     setSelectedConsumers({});
     setMontosExactos({});
+    setMontosExactosTexto({});
     setFechaSeleccionada(nuevaFecha);
     setMostrarFecha(false);
   };
+
+  useEffect(() => {
+    if (eventoAnteriorRef.current && eventoAnteriorRef.current !== eventoIdString) {
+      limpiarFormulario();
+    }
+    eventoAnteriorRef.current = eventoIdString;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventoIdString]);
 
   async function onSubmit(data: GastoFormValues) {
     if (evento?.estado === "finalizado") {
@@ -560,24 +596,25 @@ export default function GastoNuevoScreen() {
               <TouchableOpacity
                 key={p.contacto_id}
                 style={[styles.chip, seleccionado && styles.chipActivo]}
-                onPress={() =>
-                  setSelectedConsumers((prev) => {
-                    const siguienteSeleccion = !(prev[p.contacto_id] ?? true);
-
-                    if (!siguienteSeleccion) {
-                      setMontosExactos((montosPrevios) => {
-                        const { [p.contacto_id]: _omitido, ...resto } =
-                          montosPrevios;
-                        return resto;
-                      });
-                    }
-
-                    return {
-                      ...prev,
-                      [p.contacto_id]: siguienteSeleccion,
-                    };
-                  })
-                }
+                onPress={() => {
+                  const siguienteSeleccion = !(
+                    selectedConsumers[p.contacto_id] ?? true
+                  );
+                  setSelectedConsumers((prev) => ({
+                    ...prev,
+                    [p.contacto_id]: siguienteSeleccion,
+                  }));
+                  if (!siguienteSeleccion) {
+                    setMontosExactos((prev) => {
+                      const { [p.contacto_id]: _omitido, ...resto } = prev;
+                      return resto;
+                    });
+                    setMontosExactosTexto((prev) => {
+                      const { [p.contacto_id]: _omitido, ...resto } = prev;
+                      return resto;
+                    });
+                  }
+                }}
               >
                 <Text
                   style={[
@@ -746,19 +783,33 @@ export default function GastoNuevoScreen() {
                   {tipoDivision === "porcentual" ? (
                     <TextInput
                       style={styles.montoPersonaInput}
-                      keyboardType="numeric"
+                      keyboardType="decimal-pad"
                       value={
-                        montosExactos[p.contacto_id]
+                        montosExactosTexto[p.contacto_id] ??
+                        (montosExactos[p.contacto_id]
                           ? String(montosExactos[p.contacto_id])
-                          : ""
+                          : "")
                       }
                       placeholder="0"
                       placeholderTextColor="rgba(255,255,255,0.3)"
                       onChangeText={(text) => {
-                        const limpio = text.replace(/[^0-9\.]/g, "");
+                        const limpio = text.replace(",", ".").replace(/[^0-9.]/g, "");
+                        const partes = limpio.split(".");
+                        const textoNormalizado =
+                          partes.length > 2
+                            ? `${partes[0]}.${partes.slice(1).join("")}`
+                            : limpio;
+                        setMontosExactosTexto((prev) => ({
+                          ...prev,
+                          [p.contacto_id]: textoNormalizado,
+                        }));
+                        const numero =
+                          textoNormalizado === "" || textoNormalizado === "."
+                            ? 0
+                            : Number(textoNormalizado);
                         setMontosExactos((prev) => ({
                           ...prev,
-                          [p.contacto_id]: limpio === "" ? 0 : Number(limpio),
+                          [p.contacto_id]: Number.isFinite(numero) ? numero : 0,
                         }));
                       }}
                     />
@@ -869,7 +920,7 @@ export default function GastoNuevoScreen() {
                       : "Queda al dia";
 
                 return (
-                  <View key={persona.nombre} style={styles.previewPersonaRow}>
+                  <View key={persona.contacto_id} style={styles.previewPersonaRow}>
                     <View style={styles.previewPersonaInfo}>
                       <Text style={styles.previewNombre}>{persona.nombre}</Text>
                       <Text style={styles.previewDetalle}>

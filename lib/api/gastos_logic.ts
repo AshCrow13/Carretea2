@@ -67,7 +67,7 @@ export function CalculoDivision(params: {
     }));
 
     const sumaPct = consumidores.reduce((t, c) => t + c.porcentaje, 0);
-    if (Math.round(sumaPct) !== 100) {
+    if (Math.abs(sumaPct - 100) > 0.01) {
       throw new Error("La suma de los porcentajes debe ser 100%");
     }
 
@@ -84,14 +84,23 @@ export function CalculoDivision(params: {
       };
     });
 
-    let assigned = raw.reduce((s, r) => s + r.floored, 0);
-    let diff = totalCents - assigned; // cuantos centavos faltan
+    const assigned = raw.reduce((s, r) => s + r.floored, 0);
+    let diff = totalCents - assigned; // cuantos centavos faltan (o sobran)
 
-    // ordenar por fracción descendente para distribuir centavos restantes
-    raw.sort((a, b) => b.frac - a.frac);
-    for (let i = 0; i < raw.length && diff > 0; i += 1) {
-      raw[i].floored += 1;
-      diff -= 1;
+    if (diff > 0) {
+      raw.sort((a, b) => b.frac - a.frac);
+      for (let i = 0; i < raw.length && diff > 0; i += 1) {
+        raw[i].floored += 1;
+        diff -= 1;
+      }
+    } else if (diff < 0) {
+      raw.sort((a, b) => a.frac - b.frac);
+      for (let i = 0; i < raw.length && diff < 0; i += 1) {
+        if (raw[i].floored > 0) {
+          raw[i].floored -= 1;
+          diff += 1;
+        }
+      }
     }
 
     // devolver en el orden original consumidoresID

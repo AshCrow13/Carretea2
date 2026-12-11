@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { getGastosByEvento } from "../api/gastos";
+import { calcularBalances, simplificarDeudas } from "../balances";
 
 // mock getGastosByEvento to return controlled gastos
 vi.mock("../api/gastos", () => ({
@@ -27,9 +29,6 @@ vi.mock("../api/gastos", () => ({
     ];
   },
 }));
-
-import { getGastosByEvento } from "../api/gastos";
-import { calcularBalances, simplificarDeudas } from "../balances";
 
 describe("pipeline balances (similar a useBalancesEvento)", () => {
   it("calcula balances y simplifica deudas a partir de gastos", async () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { getGastosByEvento } from "./gastos";
 
 // mock supabase module used by lib/api/gastos.ts
 vi.mock("../supabase", () => {
@@ -37,8 +38,6 @@ vi.mock("../supabase", () => {
     },
   };
 });
-
-import { getGastosByEvento } from "./gastos";
 
 describe("getGastosByEvento", () => {
   it("devuelve gastos con pagadores y consumidores", async () => {

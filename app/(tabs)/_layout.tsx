@@ -22,8 +22,7 @@ const HeaderConVolver = () => {
     if (
       pathname.includes("eventoDetalle") ||
       pathname.includes("nuevoEvento") ||
-      pathname.includes("notificaciones") ||
-      pathname.includes("saldos")
+      pathname.includes("notificaciones")
     ) {
       router.replace("/(tabs)/eventos");
       return;
@@ -92,17 +91,6 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => (
             <Feather name="user" size={22} color={color} />
           ),
-        }}
-      />
-      <Tabs.Screen
-        name="saldos"
-        options={{
-          title: "Más",
-          tabBarIcon: ({ color }) => (
-            <Feather name="more-horizontal" size={22} color={color} />
-          ),
-          href: null,
-          header: () => <HeaderConVolver />,
         }}
       />
       <Tabs.Screen

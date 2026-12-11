@@ -9,12 +9,13 @@ import {
   type BalanceParticipante,
   type Deuda,
 } from "@/lib/balances";
+import type { GastoCompleto, PagoEvento } from "@/lib/types";
 import { useEventoRealtime } from "./useEventoRealtime";
 
-type GastoConParticipaciones = {
-  gastos_pagadores?: { contacto_id: string; monto_aportado: number }[];
-  gastos_consumidores?: { contacto_id: string; parte: number }[];
-};
+type GastoConParticipaciones = Pick<
+  GastoCompleto,
+  "descripcion" | "fecha" | "gastos_pagadores" | "gastos_consumidores"
+>;
 
 type MovimientoSaldo = {
   tipo: "aporte" | "consumo" | "pago_saldado";
@@ -76,7 +77,7 @@ export const useBalancesEvento = (eventoId: string) => {
   // Recalcular saldos cuando cambien los gastos o los pagos
   const saldos = useMemo<SaldosEvento>(() => {
     const gastos = (queryGastos.data ?? []) as GastoConParticipaciones[];
-    const pagos = (queryPagos.data ?? []) as any[];
+    const pagos = (queryPagos.data ?? []) as PagoEvento[];
 
     const { pagadores, consumidores } = extraerParticipaciones(gastos);
 
@@ -105,7 +106,7 @@ export const useBalancesEvento = (eventoId: string) => {
       return nuevoDetalle;
     };
 
-    for (const gasto of gastos as any[]) {
+    for (const gasto of gastos) {
       const fecha = gasto.fecha ?? null;
 
       for (const pagador of gasto.gastos_pagadores ?? []) {

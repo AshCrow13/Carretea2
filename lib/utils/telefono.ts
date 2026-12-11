@@ -33,3 +33,25 @@ export function normalizarTelefono(input: string): string {
 export function esTelefonoValido(e164: string): boolean {
   return /^\+[1-9]\d{7,14}$/.test(e164);
 }
+
+/**
+ * Formatea visualmente un teléfono chileno mientras el usuario escribe:
+ * "+56 9 1234 5678"
+ */
+export function formatearTelefonoVisual(text: string): string {
+  const cleaned = text.replace(/[^\d+]/g, "");
+  if (cleaned === "" || cleaned === "+") return cleaned;
+  const digits = cleaned.replace(/^\+?56/, "").replace(/\D/g, "");
+  if (
+    cleaned.length <= 3 &&
+    !cleaned.includes("56") &&
+    cleaned.startsWith("+")
+  ) {
+    return cleaned;
+  }
+  let result = "+56";
+  if (digits.length > 0) result += " " + digits.substring(0, 1);
+  if (digits.length > 1) result += " " + digits.substring(1, 5);
+  if (digits.length > 5) result += " " + digits.substring(5, 9);
+  return result;
+}

@@ -1,5 +1,6 @@
 import { signInWithEmail } from "@/lib/api/auth";
 import { Alert } from "@/components/ui/AppAlert";
+import { PantallaConTeclado } from "@/components/ui/PantallaConTeclado";
 import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -9,7 +10,6 @@ import {
     Text,
     TextInput,
     TouchableOpacity,
-    View,
 } from "react-native";
 
 export default function LoginScreen() {
@@ -28,13 +28,14 @@ export default function LoginScreen() {
   }, [opacity]);
 
   const handleLogin = async () => {
-    if (!email || !password) {
+    const emailLimpio = email.trim().toLowerCase();
+    if (!emailLimpio || !password) {
       Alert.alert("Error", "Completa todos los campos");
       return;
     }
     try {
       setLoading(true);
-      await signInWithEmail(email, password);
+      await signInWithEmail(emailLimpio, password);
     } catch (error: any) {
       Alert.alert("Error", error.message);
     } finally {
@@ -43,7 +44,10 @@ export default function LoginScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <PantallaConTeclado
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+    >
       <Animated.View style={{ opacity }}>
         <Text style={styles.title}>Carretea</Text>
         <Text style={styles.subtitle}>Inicia sesión</Text>
@@ -72,7 +76,7 @@ export default function LoginScreen() {
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color="#000" />
           ) : (
             <Text style={styles.buttonText}>Ingresar</Text>
           )}
@@ -82,7 +86,7 @@ export default function LoginScreen() {
           <Text style={styles.link}>¿No tienes cuenta? Regístrate</Text>
         </TouchableOpacity>
       </Animated.View>
-    </View>
+    </PantallaConTeclado>
   );
 }
 
@@ -90,6 +94,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#000",
+  },
+  scrollContent: {
+    flexGrow: 1,
     justifyContent: "center",
     paddingHorizontal: 32,
   },

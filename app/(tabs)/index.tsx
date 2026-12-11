@@ -3,6 +3,7 @@ import { getContactosParaInvitar } from "@/lib/api/contactos";
 import { getEventos } from "@/lib/api/eventos";
 import { getActividadReciente, getTotalGastos } from "@/lib/api/gastos";
 import { supabase } from "@/lib/supabase";
+import { formatearMonto, formatearTiempoRelativo } from "@/lib/utils/formato";
 import Feather from "@expo/vector-icons/Feather";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -14,23 +15,6 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-const formatearMonto = (monto: number) => `$${monto.toLocaleString("es-CL")}`;
-
-const formatearTiempoRelativo = (fechaString: string) => {
-  const fecha = new Date(fechaString);
-  const ahora = new Date();
-  const diff = ahora.getTime() - fecha.getTime();
-  const minutos = Math.floor(diff / 60000);
-  const horas = Math.floor(minutos / 60);
-  const dias = Math.floor(horas / 24);
-
-  if (minutos < 1) return "Ahora";
-  if (minutos < 60) return `Hace ${minutos} min`;
-  if (horas < 24) return `Hace ${horas} hora${horas !== 1 ? "s" : ""}`;
-  if (dias === 1) return "Ayer";
-  return `Hace ${dias} días`;
-};
 
 export default function InicioScreen() {
   const insets = useSafeAreaInsets();

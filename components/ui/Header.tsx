@@ -1,6 +1,8 @@
 import { getUsuarioPerfil } from "@/lib/api/auth";
+import { contarNotificacionesNoLeidas } from "@/lib/api/notificaciones";
 import Feather from "@expo/vector-icons/Feather";
 import { useQuery } from "@tanstack/react-query";
+import { router, usePathname } from "expo-router";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -11,17 +13,27 @@ type Props = {
 
 export default function Header({ mostrarVolver = false, onVolver }: Props) {
   const insets = useSafeAreaInsets();
+  const pathname = usePathname();
+  const enNotificaciones = pathname.includes("notificaciones");
+
   const { data: perfil } = useQuery({
     queryKey: ["perfil"],
     queryFn: getUsuarioPerfil,
     enabled: !mostrarVolver,
   });
 
+  const { data: noLeidas = 0 } = useQuery({
+    queryKey: ["notificaciones-no-leidas"],
+    queryFn: contarNotificacionesNoLeidas,
+  });
+
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
       <TouchableOpacity
         style={styles.iconBtn}
-        onPress={onVolver}
+        onPress={
+          mostrarVolver ? onVolver : () => router.push("/(tabs)/perfil")
+        }
         hitSlop={16}
         activeOpacity={0.7}
       >
@@ -42,7 +54,25 @@ export default function Header({ mostrarVolver = false, onVolver }: Props) {
         CARRETEA
       </Text>
 
-      <View style={styles.rightSpacer} />
+      {enNotificaciones ? (
+        <View style={styles.rightSpacer} />
+      ) : (
+        <TouchableOpacity
+          style={styles.iconBtn}
+          onPress={() => router.push("/(tabs)/notificaciones")}
+          hitSlop={16}
+          activeOpacity={0.7}
+        >
+          <Feather name="bell" size={19} color="#FFFFFF" />
+          {noLeidas > 0 ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>
+                {noLeidas > 99 ? "99+" : noLeidas}
+              </Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
@@ -78,9 +108,27 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.15)",
     alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
     zIndex: 2,
     elevation: 2,
   },
-  avatarImage: { width: "100%", height: "100%" },
+  avatarImage: { width: "100%", height: "100%", borderRadius: 19 },
+  badge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: "#FF5252",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+    borderWidth: 1.5,
+    borderColor: "#121212",
+  },
+  badgeText: {
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "bold",
+  },
 });

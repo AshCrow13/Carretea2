@@ -9,7 +9,8 @@ import { supabase } from "../supabase";
 const esExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 const Notifications = esExpoGo
   ? null
-  : (require("expo-notifications") as typeof import("expo-notifications"));
+  : // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require("expo-notifications") as typeof import("expo-notifications"));
 
 // Configura cómo reacciona la app si recibe una notificación estando abierta
 Notifications?.setNotificationHandler({
@@ -53,11 +54,17 @@ export async function registrarParaNotificacionesPush(usuarioId: string) {
   }
 
   try {
+    const projectId =
+      Constants.expoConfig?.extra?.eas?.projectId ??
+      Constants.easConfig?.projectId;
+    if (!projectId) {
+      console.log("No se encontró projectId de EAS para registrar push.");
+      return;
+    }
+
     // Obtener el Token único de Expo para este dispositivo
     const tokenData = await Notifications.getExpoPushTokenAsync({
-      // NOTA: Reemplazar por el projectId real que obtienen en el dashboard de Expo (EAS)
-      // O configurado en su app.json
-      projectId: "bfa7d408-cef6-4c7c-916b-d75a55911bb5",
+      projectId,
     });
 
     const token = tokenData.data;

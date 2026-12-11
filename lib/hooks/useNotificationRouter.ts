@@ -8,7 +8,8 @@ import { useEffect } from "react";
 const esExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 const Notifications = esExpoGo
   ? null
-  : (require("expo-notifications") as typeof import("expo-notifications"));
+  : // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require("expo-notifications") as typeof import("expo-notifications"));
 
 export function useNotificationRouter(
   autenticado: boolean,

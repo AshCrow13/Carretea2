@@ -1,37 +1,6 @@
 import { supabase } from "../supabase";
+import type { PreferenciasNotificaciones } from "../types";
 import { normalizarTelefono } from "../utils/telefono";
-
-export const signUpWithEmail = async (
-  email: string,
-  password: string,
-  nombre: string,
-  telefono: string,
-) => {
-  const telefonoNormalizado = normalizarTelefono(telefono);
-
-  // 1. Crear usuario con email y contraseña
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: { data: { nombre, telefono: telefonoNormalizado } },
-  });
-  if (error) throw error;
-
-  // 2. Iniciar sesión para obtener el token
-  const { error: signInError } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
-  if (signInError) throw signInError;
-
-  // 3. Enviar OTP al teléfono
-  const { error: otpError } = await supabase.auth.updateUser({
-    phone: telefonoNormalizado,
-  });
-  if (otpError) throw otpError;
-
-  return data;
-};
 
 export const signInWithEmail = async (email: string, password: string) => {
   const { data, error } = await supabase.auth.signInWithPassword({
@@ -158,7 +127,7 @@ export const verificarDuplicados = async (email: string, telefono: string) => {
 export const updateUsuarioPerfil = async (campos: {
   nombre?: string;
   telefono?: string;
-  preferencias_notificaciones?: any;
+  preferencias_notificaciones?: PreferenciasNotificaciones;
 }) => {
   const {
     data: { user },

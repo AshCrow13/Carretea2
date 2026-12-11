@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import { Session, User } from "@supabase/supabase-js";
+import { Session, Subscription, User } from "@supabase/supabase-js";
 import { create } from "zustand";
 
 interface AuthState {
@@ -9,6 +9,8 @@ interface AuthState {
   setSession: (session: Session | null) => void;
   initialize: () => Promise<void>;
 }
+
+let authSubscription: Subscription | null = null;
 
 export const useAuthStore = create<AuthState>((set) => ({
   session: null,
@@ -25,8 +27,13 @@ export const useAuthStore = create<AuthState>((set) => ({
       loading: false,
     });
 
-    supabase.auth.onAuthStateChange((_event, session) => {
-      set({ session, user: session?.user ?? null });
-    });
+    if (!authSubscription) {
+      const { data: listenerData } = supabase.auth.onAuthStateChange(
+        (_event, session) => {
+          set({ session, user: session?.user ?? null });
+        },
+      );
+      authSubscription = listenerData.subscription;
+    }
   },
 }));

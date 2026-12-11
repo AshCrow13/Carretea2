@@ -1,14 +1,13 @@
-import { Alert, AppAlertProvider } from "@/components/ui/AppAlert";
+import { AppAlertProvider } from "@/components/ui/AppAlert";
 import { registrarParaNotificacionesPush } from "@/lib/api/pushNotifications";
 import { useNotificationRouter } from "@/lib/hooks/useNotificationRouter";
 import { useAppRealtime } from "@/lib/realtime/useAppRealtime";
-import { supabase } from "@/lib/supabase";
 import { useAuthStore } from "@/store/auth";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { ImageBackground, View } from "react-native";
 import "react-native-reanimated";
 
@@ -46,17 +45,19 @@ function AuthGate() {
 
     if (!session && !inAuthGroup) {
       router.replace("/(auth)/login");
-    } else if (session && inAuthGroup && !inVerificarTelefono) {
+    } else if (session) {
       if (registroEnProceso) return;
-      const telefonoVerificado = session.user?.phone_confirmed_at;
+      const telefonoVerificado = Boolean(session.user?.phone_confirmed_at);
       if (!telefonoVerificado) {
-        const telefono =
-          session.user?.user_metadata?.telefono ?? session.user?.phone;
-        router.replace({
-          pathname: "/(auth)/verificarTelefono",
-          params: { telefono },
-        });
-      } else {
+        if (!inVerificarTelefono) {
+          const telefono =
+            session.user?.user_metadata?.telefono ?? session.user?.phone;
+          router.replace({
+            pathname: "/(auth)/verificarTelefono",
+            params: { telefono },
+          });
+        }
+      } else if (inAuthGroup) {
         router.replace("/(tabs)");
       }
     }
@@ -75,15 +76,24 @@ export default function RootLayout() {
   const session = useAuthStore((s) => s.session);
   const loading = useAuthStore((s) => s.loading);
   const miUsuarioId = session?.user?.id;
+  const usuarioAnteriorRef = useRef<string | undefined>(undefined);
 
   // Enganchamos la escucha de clics en notificaciones push pasando el estado de la sesión
   useNotificationRouter(!!session, loading);
 
-  useEscucharBroadcast(miUsuarioId);
-
   useEffect(() => {
     initialize();
   }, [initialize]);
+
+  useEffect(() => {
+    if (
+      usuarioAnteriorRef.current !== undefined &&
+      usuarioAnteriorRef.current !== miUsuarioId
+    ) {
+      queryClient.clear();
+    }
+    usuarioAnteriorRef.current = miUsuarioId;
+  }, [miUsuarioId]);
 
   // EFECTO DE REGISTRO PUSH
   useEffect(() => {
@@ -125,28 +135,4 @@ export default function RootLayout() {
       </ImageBackground>
     </QueryClientProvider>
   );
-}
-
-// --- HOOK DE ESCUCHA (BROADCAST) ---
-export function useEscucharBroadcast(miUsuarioId: string | undefined) {
-  useEffect(() => {
-    if (!miUsuarioId) return;
-
-    // Nos conectamos a una "radio" global para toda la app
-    const canalGlobal = supabase.channel("radio_invitaciones");
-
-    canalGlobal
-      .on("broadcast", { event: "nueva_invitacion" }, (payload) => {
-        // Revisamos si el mensaje es para nosotros
-        if (payload.payload.destinatario_id === miUsuarioId) {
-          Alert.alert(payload.payload.titulo, payload.payload.mensaje);
-        }
-      })
-      .subscribe();
-
-    // Apagamos la radio si el usuario cierra sesión o sale
-    return () => {
-      supabase.removeChannel(canalGlobal);
-    };
-  }, [miUsuarioId]);
 }

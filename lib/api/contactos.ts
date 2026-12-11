@@ -1,23 +1,23 @@
 import { supabase } from "../supabase";
+import type { ContactoConGrupos, GrupoContacto } from "../types";
 import { normalizarTelefono } from "../utils/telefono";
 
 export const buscarUsuarioPorTelefono = async (telefono: string) => {
   const telefonoNormalizado = telefono ? normalizarTelefono(telefono) : "";
   if (!telefonoNormalizado) return { telefonoNormalizado: "", usuarioId: null };
 
-  const { data } = await supabase
-    .from("usuarios")
-    .select("id")
-    .eq("telefono", telefonoNormalizado)
-    .maybeSingle();
+  const { data, error } = await supabase.rpc("buscar_usuario_por_telefono", {
+    p_telefono: telefonoNormalizado,
+  });
+  if (error) throw error;
 
   return {
     telefonoNormalizado,
-    usuarioId: data?.id ?? null,
+    usuarioId: (data as string | null) ?? null,
   };
 };
 
-export const getContactos = async () => {
+export const getContactos = async (): Promise<ContactoConGrupos[]> => {
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -30,7 +30,7 @@ export const getContactos = async () => {
       *,
       contactos_grupos(
         grupo_id,
-        grupos_contacto(id, nombre)
+        grupos_contacto(id, nombre, usuario_id)
       )
     `,
     )
@@ -43,17 +43,17 @@ export const getContactos = async () => {
     new Set(
       (data ?? [])
         .map((c) => c.referencia_usuario_id)
-        .filter(Boolean) as string[],
+        .filter((id): id is string => Boolean(id)),
     ),
   );
 
   let fotosPorUsuarioId: Record<string, string | null> = {};
 
   if (usuariosIds.length > 0) {
-    const { data: usuarios, error: usuariosError } = await supabase
-      .from("usuarios")
-      .select("id, foto_url")
-      .in("id", usuariosIds);
+    const { data: usuarios, error: usuariosError } = await supabase.rpc(
+      "obtener_perfiles_publicos",
+      { p_usuario_ids: usuariosIds },
+    );
 
     if (usuariosError) throw usuariosError;
 
@@ -62,14 +62,14 @@ export const getContactos = async () => {
     );
   }
 
-  return data.map((c) => ({
+  return (data ?? []).map((c) => ({
     ...c,
     foto_url: c.referencia_usuario_id
       ? (fotosPorUsuarioId[c.referencia_usuario_id] ?? null)
       : null,
     gruposAsignados: (c.contactos_grupos ?? [])
-      .map((cg: any) => cg.grupos_contacto)
-      .filter(Boolean),
+      .map((cg) => cg.grupos_contacto)
+      .filter((g): g is GrupoContacto => Boolean(g)),
   }));
 };
 
@@ -103,13 +103,20 @@ export const createContactoConGrupos = async (
   nombre: string,
   telefono: string,
   gruposIds: string[],
+  usuarioIdResuelto?: string | null,
 ) => {
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { telefonoNormalizado, usuarioId } =
-    await buscarUsuarioPorTelefono(telefono);
+  let telefonoNormalizado = telefono ? normalizarTelefono(telefono) : "";
+  let usuarioId = usuarioIdResuelto ?? null;
+
+  if (usuarioIdResuelto === undefined) {
+    const buscado = await buscarUsuarioPorTelefono(telefono);
+    telefonoNormalizado = buscado.telefonoNormalizado;
+    usuarioId = buscado.usuarioId;
+  }
 
   const { data: contacto, error } = await supabase
     .from("contactos")
@@ -239,10 +246,11 @@ export const updateContactoConGrupos = async (
     .eq("id", contactoId);
   if (error) throw error;
 
-  await supabase
+  const { error: errorDeleteGrupos } = await supabase
     .from("contactos_grupos")
     .delete()
     .eq("contacto_id", contactoId);
+  if (errorDeleteGrupos) throw errorDeleteGrupos;
 
   if (gruposIds.length > 0) {
     const relaciones = gruposIds.map((grupo_id) => ({
@@ -270,7 +278,9 @@ export const deleteContactos = async (ids: string[]) => {
   if (error) throw error;
 };
 
-export const getContactosParaInvitar = async () => {
+export const getContactosParaInvitar = async (): Promise<
+  ContactoConGrupos[]
+> => {
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -283,7 +293,7 @@ export const getContactosParaInvitar = async () => {
       *,
       contactos_grupos(
         grupo_id,
-        grupos_contacto(id, nombre)
+        grupos_contacto(id, nombre, usuario_id)
       )
     `,
     )
@@ -296,7 +306,7 @@ export const getContactosParaInvitar = async () => {
   return (data ?? []).map((c) => ({
     ...c,
     gruposAsignados: (c.contactos_grupos ?? [])
-      .map((cg: any) => cg.grupos_contacto)
-      .filter(Boolean),
+      .map((cg) => cg.grupos_contacto)
+      .filter((g): g is GrupoContacto => Boolean(g)),
   }));
 };
