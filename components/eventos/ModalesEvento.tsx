@@ -267,6 +267,8 @@ export function ModalesEvento({
                             onConfirmarQuitarParticipante(p.contacto_id, nombre)
                           }
                           disabled={eliminandoParticipante}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Quitar a ${nombre} del evento`}
                         >
                           <Feather name="x" size={18} color="#FF6B6B" />
                         </TouchableOpacity>
@@ -313,6 +315,8 @@ export function ModalesEvento({
               <TouchableOpacity
                 style={styles.modalClose}
                 onPress={onCerrarOpcionesGasto}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar opciones de gasto"
               >
                 <Feather name="x" size={20} color="#FFFFFF" />
               </TouchableOpacity>
@@ -390,6 +394,8 @@ export function ModalesEvento({
                 style={styles.modalClose}
                 onPress={onCerrarBoletas}
                 disabled={agregandoBoleta}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar boletas del gasto"
               >
                 <Feather name="x" size={20} color="#FFFFFF" />
               </TouchableOpacity>
@@ -467,6 +473,8 @@ export function ModalesEvento({
           <TouchableOpacity
             style={[styles.imagenAmpliadaCerrar, { top: 18 + topInset }]}
             onPress={onCerrarImagenAmpliada}
+            accessibilityRole="button"
+            accessibilityLabel="Cerrar imagen ampliada"
           >
             <Feather name="x" size={24} color="#FFFFFF" />
           </TouchableOpacity>
@@ -495,6 +503,8 @@ export function ModalesEvento({
                 style={styles.modalClose}
                 onPress={onCerrarEditarEvento}
                 disabled={actualizandoEvento}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar edición de evento"
               >
                 <Feather name="x" size={20} color="#FFFFFF" />
               </TouchableOpacity>

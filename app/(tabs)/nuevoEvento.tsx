@@ -366,6 +366,8 @@ export default function NuevoEventoScreen() {
                   <TouchableOpacity
                     style={styles.botonAdd}
                     onPress={abrirModalNuevoParticipante}
+                    accessibilityRole="button"
+                    accessibilityLabel="Agregar nuevo participante"
                   >
                     <Feather name="plus" size={18} color="#FFFFFF" />
                   </TouchableOpacity>
@@ -457,6 +459,8 @@ export default function NuevoEventoScreen() {
                         <TouchableOpacity
                           style={styles.btnCerrarX}
                           onPress={() => toggleParticipante(item)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Quitar a ${item.nombre}`}
                         >
                           <Feather name="x" size={16} color="#AAAAAA" />
                         </TouchableOpacity>
@@ -536,6 +540,8 @@ export default function NuevoEventoScreen() {
             <TouchableOpacity
               style={styles.secondaryButton}
               onPress={() => router.back()}
+              accessibilityRole="button"
+              accessibilityLabel="Cancelar creación de evento"
             >
               <Feather name="x" size={20} color="#000000" />
             </TouchableOpacity>
@@ -614,7 +620,11 @@ export default function NuevoEventoScreen() {
           <View style={styles.editContactCard}>
             <View style={styles.editHeader}>
               <Text style={styles.editTitle}>Nuevo Participante</Text>
-              <TouchableOpacity onPress={() => setModalNuevoPartVisible(false)}>
+              <TouchableOpacity
+                onPress={() => setModalNuevoPartVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar modal de nuevo participante"
+              >
                 <Feather name="x" size={24} color="#AAAAAA" />
               </TouchableOpacity>
             </View>
@@ -667,6 +677,8 @@ export default function NuevoEventoScreen() {
                         prev.filter((g) => g.id !== grupo.id),
                       )
                     }
+                    accessibilityRole="button"
+                    accessibilityLabel={`Quitar grupo ${grupo.nombre}`}
                   >
                     <Feather name="x" size={12} color="#FFFFFF" />
                   </TouchableOpacity>
@@ -676,6 +688,12 @@ export default function NuevoEventoScreen() {
                 style={styles.addGroupTagBtn}
                 onPress={() =>
                   setMostrarSelectorGruposNuevo(!mostrarSelectorGruposNuevo)
+                }
+                accessibilityRole="button"
+                accessibilityLabel={
+                  mostrarSelectorGruposNuevo
+                    ? "Ocultar selector de grupos"
+                    : "Mostrar selector de grupos"
                 }
               >
                 <Feather

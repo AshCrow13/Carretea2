@@ -1,7 +1,11 @@
-# Verifica en cada Pull Request que el codigo compile (TypeScript) y pase el linter.
+# Verifica en cada Push y Pull Request que el codigo compile (TypeScript), pase el linter y los tests.
 name: CI
 
 on:
+  push:
+    branches:
+      - main
+      - develop
   pull_request:
     branches:
       - main

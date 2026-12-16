@@ -447,7 +447,12 @@ export default function AgendaScreen() {
           </View>
 
           <View style={styles.addRow}>
-            <TouchableOpacity style={styles.addBtn} onPress={agregarContacto}>
+            <TouchableOpacity
+              style={styles.addBtn}
+              onPress={agregarContacto}
+              accessibilityRole="button"
+              accessibilityLabel="Agregar contacto"
+            >
               <Feather name="plus" size={18} color="#FFFFFF" />
             </TouchableOpacity>
             <View style={styles.miniInputContainer}>
@@ -487,6 +492,8 @@ export default function AgendaScreen() {
             <TouchableOpacity
               style={styles.actionBtn}
               onPress={() => setMenuGruposVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Gestionar grupos"
             >
               <Feather name="users" size={14} color="#AAAAAA" />
             </TouchableOpacity>
@@ -520,6 +527,8 @@ export default function AgendaScreen() {
               <TouchableOpacity
                 style={styles.deleteSelectionBtn}
                 onPress={borrarContactosSeleccionados}
+                accessibilityRole="button"
+                accessibilityLabel="Eliminar contactos seleccionados"
               >
                 <Feather name="trash-2" size={20} color="#FF5555" />
               </TouchableOpacity>
@@ -559,6 +568,8 @@ export default function AgendaScreen() {
               <TouchableOpacity
                 style={styles.actionBtn}
                 onPress={() => setMenuOpcionesVisible(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Más opciones de agenda"
               >
                 <Feather name="more-vertical" size={16} color="#AAAAAA" />
               </TouchableOpacity>
@@ -610,6 +621,13 @@ export default function AgendaScreen() {
                               onPress={() =>
                                 toggleSeleccionContacto(contacto.id)
                               }
+                              accessibilityRole="checkbox"
+                              accessibilityLabel={`Seleccionar a ${contacto.nombre}`}
+                              accessibilityState={{
+                                checked: contactosSeleccionados.includes(
+                                  contacto.id,
+                                ),
+                              }}
                             >
                               {contactosSeleccionados.includes(contacto.id) && (
                                 <Feather
@@ -674,6 +692,8 @@ export default function AgendaScreen() {
                           <TouchableOpacity
                             style={styles.editBtn}
                             onPress={() => abrirModalEditar(contacto)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Editar a ${contacto.nombre}`}
                           >
                             <Feather name="edit-2" size={16} color="#FFFFFF" />
                           </TouchableOpacity>

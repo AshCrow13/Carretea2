@@ -46,3 +46,6 @@ app-example
 
 # Firebase
 google-services.json
+
+# Tooling
+.github/modernize/

@@ -1,8 +1,10 @@
 // @ts-nocheck — Deno Edge Function (excluida de tsconfig del cliente Expo)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+const allowedOrigin = Deno.env.get("ALLOWED_ORIGIN")?.trim();
+
+const corsHeaders: Record<string, string> = {
+  ...(allowedOrigin ? { "Access-Control-Allow-Origin": allowedOrigin } : {}),
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type",
 };

@@ -133,6 +133,12 @@ export function ParticipantesTab({
                       )
                     }
                     disabled={cambiandoRol}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      esAdminFila
+                        ? "Quitar rol de administrador"
+                        : "Hacer administrador"
+                    }
                   >
                     <Feather
                       name={esAdminFila ? "user-minus" : "shield"}

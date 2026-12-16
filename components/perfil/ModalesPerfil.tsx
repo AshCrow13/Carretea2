@@ -98,7 +98,11 @@ export function ModalesPerfil({
           <View style={styles.selectorCard}>
             <View style={styles.selectorHeader}>
               <Text style={styles.cardTitle}>Seleccionar banco</Text>
-              <TouchableOpacity onPress={onCerrarSelectorBanco}>
+              <TouchableOpacity
+                onPress={onCerrarSelectorBanco}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar selector de banco"
+              >
                 <Feather name="x" size={22} color="#AAAAAA" />
               </TouchableOpacity>
             </View>
@@ -155,7 +159,11 @@ export function ModalesPerfil({
           <View style={styles.selectorCard}>
             <View style={styles.selectorHeader}>
               <Text style={styles.cardTitle}>Tipo de cuenta</Text>
-              <TouchableOpacity onPress={onCerrarSelectorTipoCuenta}>
+              <TouchableOpacity
+                onPress={onCerrarSelectorTipoCuenta}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar selector de tipo de cuenta"
+              >
                 <Feather name="x" size={22} color="#AAAAAA" />
               </TouchableOpacity>
             </View>
@@ -200,7 +208,11 @@ export function ModalesPerfil({
           >
             <View style={styles.panelEmailHeader}>
               <Text style={styles.cardTitle}>Verificar email</Text>
-              <TouchableOpacity onPress={onCerrarPanelEmail}>
+              <TouchableOpacity
+                onPress={onCerrarPanelEmail}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar panel de verificación de email"
+              >
                 <Feather name="x" size={22} color="#AAAAAA" />
               </TouchableOpacity>
             </View>
@@ -290,7 +302,11 @@ export function ModalesPerfil({
           >
             <View style={styles.panelEmailHeader}>
               <Text style={styles.cardTitle}>Notificaciones</Text>
-              <TouchableOpacity onPress={onCerrarPanelNotif}>
+              <TouchableOpacity
+                onPress={onCerrarPanelNotif}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar panel de notificaciones"
+              >
                 <Feather name="x" size={22} color="#AAAAAA" />
               </TouchableOpacity>
             </View>

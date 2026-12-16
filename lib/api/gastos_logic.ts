@@ -63,8 +63,16 @@ export function CalculoDivision(params: {
     // montosExactos contains percentages per contacto_id
     const consumidores = consumidoresID.map((contacto_id) => ({
       contacto_id,
-      porcentaje: Number(montosExactos[contacto_id] || 0),
+      porcentaje: Number(montosExactos[contacto_id] ?? 0),
     }));
+
+    if (
+      consumidores.some(
+        (c) => !Number.isFinite(c.porcentaje) || c.porcentaje <= 0,
+      )
+    ) {
+      throw new Error("Cada consumidor debe tener un porcentaje mayor a 0");
+    }
 
     const sumaPct = consumidores.reduce((t, c) => t + c.porcentaje, 0);
     if (Math.abs(sumaPct - 100) > 0.01) {
@@ -116,8 +124,16 @@ export function CalculoDivision(params: {
   if (tipo_division === "por_cuotas") {
     const consumidores = consumidoresID.map((contacto_id) => ({
       contacto_id,
-      partes: Number(montosExactos[contacto_id] || 0),
+      partes: Number(montosExactos[contacto_id] ?? 0),
     }));
+
+    if (
+      consumidores.some((c) => !Number.isFinite(c.partes) || c.partes <= 0)
+    ) {
+      throw new Error(
+        "Cada consumidor debe tener una cantidad de partes mayor a 0",
+      );
+    }
 
     const totalPartes = consumidores.reduce((t, c) => t + c.partes, 0);
     if (totalPartes <= 0) {

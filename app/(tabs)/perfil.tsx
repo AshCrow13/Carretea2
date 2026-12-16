@@ -477,6 +477,8 @@ export default function PerfilScreen() {
                   <TouchableOpacity
                     style={styles.editBtn}
                     onPress={iniciarEdicion}
+                    accessibilityRole="button"
+                    accessibilityLabel="Editar información personal"
                   >
                     <Feather name="edit-2" size={16} color="#AAAAAA" />
                   </TouchableOpacity>

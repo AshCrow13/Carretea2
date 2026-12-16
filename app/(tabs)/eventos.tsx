@@ -94,6 +94,8 @@ export default function EventosScreen() {
               <TouchableOpacity
                 style={styles.addBtn}
                 onPress={() => router.push("/(tabs)/nuevoEvento")}
+                accessibilityRole="button"
+                accessibilityLabel="Crear nuevo evento"
               >
                 <Feather name="plus" size={24} color="#FFFFFF" />
               </TouchableOpacity>

@@ -85,4 +85,44 @@ describe("CalculoDivision", () => {
       }),
     ).toThrow();
   });
+
+  it("rechaza porcentajes <= 0 por consumidor en porcentual", () => {
+    expect(() =>
+      CalculoDivision({
+        monto_total: 1000,
+        consumidoresID: ["a", "b"],
+        tipo_division: "porcentual",
+        montosExactos: { a: 100, b: 0 },
+      }),
+    ).toThrow();
+
+    expect(() =>
+      CalculoDivision({
+        monto_total: 1000,
+        consumidoresID: ["a", "b"],
+        tipo_division: "porcentual",
+        montosExactos: { a: 110, b: -10 },
+      }),
+    ).toThrow();
+  });
+
+  it("rechaza partes <= 0 por consumidor en por_cuotas", () => {
+    expect(() =>
+      CalculoDivision({
+        monto_total: 100,
+        consumidoresID: ["a", "b"],
+        tipo_division: "por_cuotas",
+        montosExactos: { a: 2, b: 0 },
+      }),
+    ).toThrow();
+
+    expect(() =>
+      CalculoDivision({
+        monto_total: 100,
+        consumidoresID: ["a", "b"],
+        tipo_division: "por_cuotas",
+        montosExactos: { a: 2, b: -1 },
+      }),
+    ).toThrow();
+  });
 });

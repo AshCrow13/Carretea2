@@ -115,6 +115,8 @@ export function ModalesPagos({
               <TouchableOpacity
                 style={styles.modalClose}
                 onPress={onCerrarDatosBancarios}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar datos bancarios"
               >
                 <Feather name="x" size={20} color="#FFFFFF" />
               </TouchableOpacity>
@@ -238,6 +240,8 @@ export function ModalesPagos({
                 style={styles.modalClose}
                 onPress={onCerrarReporte}
                 disabled={reportandoPago}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar modal de reportar pago"
               >
                 <Feather name="x" size={20} color="#FFFFFF" />
               </TouchableOpacity>
@@ -356,6 +360,8 @@ export function ModalesPagos({
                 style={styles.modalClose}
                 onPress={onCerrarConfirmacion}
                 disabled={accionesDeshabilitadas}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar modal de confirmar pagos"
               >
                 <Feather name="x" size={20} color="#FFFFFF" />
               </TouchableOpacity>

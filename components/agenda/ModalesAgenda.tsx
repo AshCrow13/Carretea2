@@ -144,6 +144,8 @@ export function ModalesAgenda({
                 <TouchableOpacity
                   style={styles.deleteGroupBtn}
                   onPress={onGuardarNuevoGrupo}
+                  accessibilityRole="button"
+                  accessibilityLabel="Guardar nuevo grupo"
                 >
                   <Feather name="check" size={18} color="#4CAF50" />
                 </TouchableOpacity>
@@ -165,6 +167,8 @@ export function ModalesAgenda({
                 <TouchableOpacity
                   style={styles.deleteGroupBtn}
                   onPress={() => onConfirmarBorradoGrupo(grupo.id, grupo.nombre)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Eliminar grupo ${grupo.nombre}`}
                 >
                   <Feather name="trash-2" size={16} color="#FF5555" />
                 </TouchableOpacity>
@@ -295,7 +299,11 @@ export function ModalesAgenda({
           <View style={styles.editContactCard}>
             <View style={styles.editHeader}>
               <Text style={styles.editTitle}>Editar Contacto</Text>
-              <TouchableOpacity onPress={onConfirmarBorradoContacto}>
+              <TouchableOpacity
+                onPress={onConfirmarBorradoContacto}
+                accessibilityRole="button"
+                accessibilityLabel="Eliminar contacto"
+              >
                 <Feather name="trash-2" size={20} color="#FF5555" />
               </TouchableOpacity>
             </View>
@@ -351,6 +359,8 @@ export function ModalesAgenda({
                       <TouchableOpacity
                         style={styles.groupTagRemove}
                         onPress={() => onRemoverGrupoDeContacto(grupo.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Quitar grupo ${grupo.nombre}`}
                       >
                         <Feather name="x" size={12} color="#FFFFFF" />
                       </TouchableOpacity>
@@ -359,6 +369,12 @@ export function ModalesAgenda({
                   <TouchableOpacity
                     style={styles.addGroupTagBtn}
                     onPress={onToggleMostrarSelectorGrupos}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      mostrarSelectorGrupos
+                        ? "Ocultar selector de grupos"
+                        : "Mostrar selector de grupos"
+                    }
                   >
                     <Feather
                       name={mostrarSelectorGrupos ? "minus" : "plus"}

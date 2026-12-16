@@ -1,6 +1,23 @@
-# Proyecto GPS — Carretea
+# Carretea2
 
-Aplicación móvil desarrollada con **Expo + React Native + TypeScript + Supabase**.
+Aplicación móvil para organizar eventos sociales, coordinar invitados, dividir gastos compartidos con cálculo automático de balances/deudas, gestionar comprobantes de pago y sincronizar eventos con Google Calendar.
+
+Desarrollada con **Expo + React Native + TypeScript + Supabase**.
+
+## Funcionalidades principales
+
+- **Eventos y agenda**: creación y edición de eventos, gestión de participantes, agenda personal y recordatorios.
+- **Gastos compartidos y balances**: división equitativa, por montos exactos, porcentual o por cuotas, con simplificación de deudas entre participantes.
+- **Pagos y comprobantes**: reporte de pagos con respaldo de imagen en Supabase Storage y confirmación por parte del acreedor.
+- **Notificaciones e integraciones**: notificaciones push vía FCM, actualizaciones en tiempo real y sincronización opcional con Google Calendar mediante Edge Function.
+
+## Arquitectura
+
+- **`app/`**: rutas y pantallas basadas en **Expo Router** (`(auth)` para login/registro con verificación SMS y `(tabs)` para agenda, eventos, creación de gastos/eventos, notificaciones y perfil).
+- **`components/`**: componentes reutilizables de UI agrupados por dominio (`agenda/`, `eventos/`, `perfil/`, `ui/`).
+- **`lib/`**: cliente Supabase (`lib/supabase.ts`), capa de API (`lib/api/`), lógica de cálculo y balances (`lib/api/gastos_logic.ts`, `lib/balances.ts`), hooks de tiempo real (`lib/realtime/`) y utilidades (`lib/utils/`).
+- **`supabase/`**: esquema SQL, migraciones RLS/RPC y Edge Functions Deno (`supabase/functions/google-calendar/`).
+- **Estado y datos**: **TanStack Query** para caché y sincronización remota, y **Zustand** para estado local de interfaz.
 
 ## Requisitos previos
 
@@ -31,9 +48,9 @@ Aplicación móvil desarrollada con **Expo + React Native + TypeScript + Supabas
 4. Configurar Supabase (Base de datos y Edge Functions)
 
    - Ejecuta el esquema inicial [supabase/schema.sql](supabase/schema.sql) o aplica las migraciones de `supabase/migrations/` en orden cronológico.
-   - Configura los secretos de servidor para la integración con Google Calendar:
+   - Configura los secretos de servidor para la integración con Google Calendar y CORS:
      ```bash
-     supabase secrets set GOOGLE_CLIENT_ID=tu_client_id GOOGLE_CLIENT_SECRET=tu_client_secret
+     supabase secrets set GOOGLE_CLIENT_ID=tu_client_id GOOGLE_CLIENT_SECRET=tu_client_secret ALLOWED_ORIGIN=https://tu-origen-permitido
      ```
    - Despliega la Edge Function `google-calendar`:
      ```bash
@@ -54,85 +71,28 @@ Aplicación móvil desarrollada con **Expo + React Native + TypeScript + Supabas
 
 ## Comandos útiles
 
-| Comando              | Para qué sirve                                                 |
-| -------------------- | -------------------------------------------------------------- |
-| `npm ci`             | Instala exactamente las dependencias declaradas en el lockfile. |
-| `npx expo start`     | Levanta el servidor de desarrollo.                             |
-| `npm run android`    | Compila y abre la app en un emulador o dispositivo Android.    |
-| `npx tsc --noEmit`   | Verifica errores de tipos TypeScript sin emitir archivos.      |
-| `npm run lint`       | Ejecuta ESLint sobre el proyecto.                              |
-| `npm test`           | Ejecuta las pruebas unitarias con Vitest.                      |
+| Comando            | Para qué sirve                                                 |
+| ------------------ | -------------------------------------------------------------- |
+| `npm ci`           | Instala exactamente las dependencias declaradas en el lockfile. |
+| `npx expo start`   | Levanta el servidor de desarrollo.                             |
+| `npm run android`  | Compila y abre la app en un emulador o dispositivo Android.    |
+| `npx tsc --noEmit` | Verifica errores de tipos TypeScript sin emitir archivos.      |
+| `npm run lint`     | Ejecuta ESLint sobre el proyecto.                              |
+| `npm test`         | Ejecuta las pruebas unitarias con Vitest.                      |
+
+## Consideraciones de seguridad
+
+### Tradeoff de `verificar_duplicados` y rate limiting
+
+La función RPC `public.verificar_duplicados(p_email, p_telefono)` está definida con `SECURITY DEFINER` y puede ser invocada antes de completar la autenticación durante el flujo de registro para validar tempranamente si un correo o teléfono ya está registrado (antes de enviar el código SMS).
+
+- **Tradeoff**: prioriza la experiencia de usuario y evita envíos innecesarios de OTP sobre una política estricta de anti-enumeración, ya que la respuesta indica si `email_existe` o `telefono_existe`.
+- **Recomendación para producción**: habilitar y ajustar **rate limiting** en Supabase (Auth y API Gateway / PostgREST) o anteponer un proxy/WAF con límites por IP para mitigar intentos automatizados de enumeración de cuentas.
 
 ## Flujo de trabajo con Git
 
-Este proyecto usa un flujo basado en Git Flow. Reglas básicas:
+El repositorio sigue un flujo basado en ramas:
 
-- **`main`**: contiene solo versiones estables y presentables (cada entrega o hito del proyecto).
-- **`develop`**: rama de integración; aquí se reúne todo el trabajo en curso.
-- Las ramas de funcionalidad salen de `develop` y vuelven a `develop`.
-- Cuando `develop` está estable, se hace _merge_ a `main` y se marca la versión con un _tag_.
-- **Nunca se trabaja directamente sobre `main` ni sobre `develop`**: siempre en una rama propia.
-
-### Nombres de ramas
-
-| Prefijo     | Para qué sirve           | Ejemplo                    |
-| ----------- | ------------------------ | -------------------------- |
-| `feature/`  | Una funcionalidad nueva  | `feature/login`            |
-| `fix/`      | Corregir un bug          | `fix/calculo-gastos`       |
-| `docs/`     | Cambios de documentación | `docs/readme`              |
-| `refactor/` | Solo reorganizar código  | `refactor/registro-gastos` |
-
-### Pasos para trabajar en una funcionalidad
-
-1. Actualizar `develop` con lo último del repositorio
-
-   ```bash
-   git checkout develop
-   git pull
-   ```
-
-2. Crear la rama de trabajo a partir de `develop`
-
-   ```bash
-   git checkout -b feature/nombre-de-la-tarea
-   ```
-
-3. Hacer commits a medida que avanzas
-
-   ```bash
-   git add .
-   git commit -m "Descripción breve del cambio"
-   ```
-
-4. Subir la rama a GitHub
-
-   ```bash
-   git push -u origin feature/nombre-de-la-tarea
-   ```
-
-5. Abrir un **Pull Request** en GitHub **hacia `develop`** y esperar la revisión de un compañero.
-
-6. Cuando el Pull Request se haya fusionado, borrar la rama local
-
-   ```bash
-   git checkout develop
-   git pull
-   git branch -d feature/nombre-de-la-tarea
-   ```
-
-### Publicar una versión estable
-
-Cuando `develop` esté lista para una entrega o hito, se integra a `main`:
-
-```bash
-git checkout main
-git pull
-git merge develop
-git push
-git tag v0.1-prototipo
-git push --tags
-```
-
-### Consideraciones
-
-Posterior al desarrollo del prototipo se está considerando integrar ramas `release/` y `hotfix/` para preparar entregar y arreglos urgentes sobre `main`.
+- **`main`**: contiene código estable listo para publicación.
+- **`develop`**: rama de integración para el trabajo en curso.
+- Las ramas de trabajo (`feature/*`, `fix/*`, `docs/*`, `refactor/*`) salen de `develop` y se integran mediante Pull Request hacia `develop`, donde CI ejecuta `npx tsc --noEmit`, `npm run lint` y `npm test`.

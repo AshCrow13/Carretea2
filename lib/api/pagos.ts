@@ -124,9 +124,12 @@ export const reportarPago = async (
       },
     ]);
   if (comprobanteError) {
-    await supabase.storage
-      .from(COMPROBANTES_BUCKET)
-      .remove([archivo.storagePath]);
+    await Promise.allSettled([
+      supabase.from("pagos").delete().eq("id", data.id),
+      supabase.storage
+        .from(COMPROBANTES_BUCKET)
+        .remove([archivo.storagePath]),
+    ]);
     throw comprobanteError;
   }
 

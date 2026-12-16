@@ -36,6 +36,8 @@ export default function Header({ mostrarVolver = false, onVolver }: Props) {
         }
         hitSlop={16}
         activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={mostrarVolver ? "Volver" : "Ir al perfil"}
       >
         {mostrarVolver ? (
           <Feather name="arrow-left" size={20} color="#FFFFFF" />
@@ -62,6 +64,12 @@ export default function Header({ mostrarVolver = false, onVolver }: Props) {
           onPress={() => router.push("/(tabs)/notificaciones")}
           hitSlop={16}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={
+            noLeidas > 0
+              ? `Notificaciones, ${noLeidas} sin leer`
+              : "Notificaciones"
+          }
         >
           <Feather name="bell" size={19} color="#FFFFFF" />
           {noLeidas > 0 ? (

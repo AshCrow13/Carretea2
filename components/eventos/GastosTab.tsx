@@ -82,6 +82,8 @@ export function GastosTab({
                 style={styles.deleteButton}
                 onPress={() => onConfirmarBorradoGasto(g.id, g.descripcion)}
                 disabled={borrandoGasto}
+                accessibilityRole="button"
+                accessibilityLabel={`Eliminar gasto ${g.descripcion}`}
               >
                 <Feather name="trash-2" size={17} color="#FF6B6B" />
               </TouchableOpacity>

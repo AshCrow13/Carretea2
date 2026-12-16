@@ -50,7 +50,16 @@ export function DatosBancariosCard({
       <View style={styles.cardHeader}>
         <Text style={styles.cardTitle}>Datos bancarios</Text>
         {!editandoBanco && (
-          <TouchableOpacity style={styles.editBtn} onPress={onIniciarEdicion}>
+          <TouchableOpacity
+            style={styles.editBtn}
+            onPress={onIniciarEdicion}
+            accessibilityRole="button"
+            accessibilityLabel={
+              datosBancarios
+                ? "Editar datos bancarios"
+                : "Agregar datos bancarios"
+            }
+          >
             <Feather
               name={datosBancarios ? "edit-2" : "plus"}
               size={16}

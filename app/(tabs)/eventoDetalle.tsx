@@ -1201,7 +1201,11 @@ export default function EventoDetalleScreen() {
           <View style={styles.headerRight}>
             <View style={styles.iconosRow}>
               {esCreador ? (
-                <TouchableOpacity onPress={confirmarEliminar}>
+                <TouchableOpacity
+                  onPress={confirmarEliminar}
+                  accessibilityRole="button"
+                  accessibilityLabel="Eliminar evento"
+                >
                   <Feather
                     name="trash-2"
                     size={16}
@@ -1212,6 +1216,8 @@ export default function EventoDetalleScreen() {
                 <TouchableOpacity
                   onPress={confirmarSalirEvento}
                   disabled={salirEventoMutation.isPending}
+                  accessibilityRole="button"
+                  accessibilityLabel="Salir del evento"
                 >
                   <Feather
                     name="log-out"
@@ -1345,6 +1351,8 @@ export default function EventoDetalleScreen() {
             onPress={() =>
               router.push(`/(tabs)/gastoNuevo?eventoId=${eventoId}`)
             }
+            accessibilityRole="button"
+            accessibilityLabel="Agregar nuevo gasto"
           >
             <Feather name="plus" size={28} color="#000000" />
           </TouchableOpacity>
