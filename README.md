@@ -13,8 +13,8 @@ Aplicación móvil desarrollada con **Expo + React Native + TypeScript + Supabas
 1. Clonar el repositorio
 
    ```bash
-   git clone https://github.com/nebcore/Proyecto_GPS-Carretea-APP.git
-   cd Proyecto_GPS-Carretea-APP
+   git clone https://github.com/AshCrow13/Carretea2.git
+   cd Carretea2
    ```
 
 2. Instalar las dependencias
