@@ -1,5 +1,7 @@
 # Carretea2
 
+**Idioma / Language:** **Español** | [English](README.en.md)
+
 Aplicación móvil para organizar eventos sociales, coordinar invitados, dividir gastos compartidos con cálculo automático de balances/deudas, gestionar comprobantes de pago y sincronizar eventos con Google Calendar.
 
 Desarrollada con **Expo + React Native + TypeScript + Supabase**.
